@@ -2,6 +2,8 @@
   "name": "statisticaz",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
+  "homepage": "https://panizzutti.github.io/statisticaz/",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5187 --strictPort",

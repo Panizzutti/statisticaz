@@ -53,6 +53,13 @@ const saveCopy = async (label, name) => {
 try {
   await p.goto(pathToFileURL('Statisticaz.html').href)
   await expectDefaultVariables()
+  for (const [id, file] of [
+    ['project-license', 'LICENSE'],
+    ['third-party-licenses', 'dist/ThirdPartyNotices.txt'],
+  ]) {
+    const text = await p.locator('#' + id).evaluate((t) => t.content.textContent)
+    assert.equal(text.trim(), (await readFile(file, 'utf8')).trim())
+  }
   await tab('Distributions')
   await expect('0.682689')
   await click('Options for Normal')

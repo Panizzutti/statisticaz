@@ -1,6 +1,6 @@
 # Statisticaz
 
-[**Open Statisticaz**](https://panizzutti.github.io/statisticaz/) · [Offline HTML file](Statisticaz.html)
+**Try it live → [panizzutti.github.io/statisticaz](https://panizzutti.github.io/statisticaz/)** · [Offline HTML](Statisticaz.html) · [MIT license](LICENSE)
 
 Statisticaz is an interactive statistics calculator. Define a random variable from a formula, fit its parameters to a mean and variance, or combine it with other variables. Drag a cutoff to compare the same event across distributions.
 
@@ -131,4 +131,8 @@ npm run screens
 
 The development server binds to 127.0.0.1 on port 5187. The build writes `dist/` and regenerates `Statisticaz.html`. Run the Chrome checks against the rebuilt file before publishing. The `gh-pages` branch serves the contents of `dist/`. Generated test outputs stay under `artifacts/`. To verify imports with your own earlier model documents, run `node tests/legacy.mjs path/to/model.json`. The browser tests use the installed Chrome channel in isolated profiles.
 
-The application uses original graphing, probability and model code. The public [Desmos statistics guide](https://help.desmos.com/hc/en-us/articles/4405633253389-Statistics), [distribution interactions](https://help.desmos.com/hc/en-us/articles/360022401451-Probability-Distributions) and [GeoGebra suite overview](https://www.geogebra.org/m/etg2rk8j) informed the feature selection. Third-party package notices are included in the standalone file and in `dist/ThirdPartyNotices.txt`.
+The application uses original graphing, probability and model code. The public [Desmos statistics guide](https://help.desmos.com/hc/en-us/articles/4405633253389-Statistics), [distribution interactions](https://help.desmos.com/hc/en-us/articles/360022401451-Probability-Distributions) and [GeoGebra suite overview](https://www.geogebra.org/m/etg2rk8j) informed the feature selection.
+
+## License
+
+Statisticaz is available under the [MIT license](LICENSE). Bundled libraries and fonts keep their [own licenses](https://panizzutti.github.io/statisticaz/ThirdPartyNotices.txt). The offline HTML includes both the project license and third-party notices.

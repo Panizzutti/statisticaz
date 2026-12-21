@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-const html = readFileSync('dist/index.html', 'utf8')
+const licenseLink = '    <link rel="license" href="./LICENSE.txt" />\n'
+const html = readFileSync('dist/index.html', 'utf8').replace(licenseLink, '')
 function data(file, type) {
   return 'data:' + type + ';base64,' + readFileSync('dist/' + file).toString('base64')
 }
@@ -35,14 +36,17 @@ const licenses = packages
   .map((name) => name + '\n' + readFileSync('node_modules/' + name + '/LICENSE', 'utf8'))
   .concat(fontLicense)
   .join('\n\n')
+const projectLicense = readFileSync('LICENSE', 'utf8')
+writeFileSync('dist/LICENSE.txt', projectLicense)
 writeFileSync('dist/ThirdPartyNotices.txt', licenses)
+writeFileSync('dist/index.html', html.replace('  </head>', licenseLink + '  </head>'))
+function notice(id, text) {
+  return '<template id="' + id + '">' + text.replaceAll('&', '&amp;').replaceAll('<', '&lt;') + '</template>'
+}
 const standalone = html
   .replace(
     '</body>',
-    () =>
-      '<template id="third-party-licenses">' +
-      licenses.replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
-      '</template></body>',
+    () => notice('project-license', projectLicense) + notice('third-party-licenses', licenses) + '</body>',
   )
   .replaceAll('./mark.svg', mark)
   .replace(/<script type="module" crossorigin src="\.\/(assets\/.+?\.js)"><\/script>/, (_, path) => {
