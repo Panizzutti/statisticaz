@@ -14,15 +14,42 @@ describe('Variable workspace', () => {
     expect(q.probability).toBeLessThanOrEqual(1)
     for (const c of model.data.scalars) expect(isFinite(c.value)).toBe(true)
   })
-  it('compares the same event at shared moments', () => {
+  it('compares Poisson, CMP and Gamma Difference over the same initial interval', () => {
+    const { source, target, region, shown } = initialSimulation
+    expect(source.split('\n')).toEqual([
+      'm = 4',
+      'v = 10',
+      'X ~ Poisson(m)',
+      'Y ~ CMPmv(m, v)',
+      'Z ~ GammaDifferenceMV(m, v)',
+    ])
+    expect(target).toBe('X')
+    expect(shown).toEqual(['X', 'Y', 'Z'])
+    expect(region).toMatchObject({ mode: 'between', a: 2, b: 6 })
     const model = buildModel(initialSimulation)
-    const result = model.query('X', initialSimulation.region, ['X', 'Y'])
-    expect(result.probability).toBeCloseTo(0.554214, 6)
+    const result = model.query(target, region, shown)
+    expect(result.probability).toBeCloseTo(0.7977478271537553, 10)
+    expect(result.others.map((c) => c.name)).toEqual(['Y', 'Z'])
     expect(result.others[0].probability).toBeCloseTo(0.565309, 6)
+    expect(result.others[1].probability).toBeCloseTo(0.554214, 6)
+    expect(model.data.rows.slice(2).map((c) => c.name)).toEqual(shown)
     for (const c of model.data.rows.slice(2)) {
       expect(c.mean).toBeCloseTo(4, 8)
-      expect(c.variance).toBeCloseTo(10, 8)
+      expect(c.variance).toBeCloseTo(c.name === 'X' ? 4 : 10, 8)
     }
+  })
+  it('changes the two fitted variances while preserving the Poisson baseline', () => {
+    const { source, target, region, shown } = initialSimulation
+    const before = buildModel(initialSimulation)
+    const after = buildModel({ ...initialSimulation, source: source.replace('v = 10', 'v = 4') })
+    expect(after.data.issues).toEqual([])
+    expect(after.data.rows[2]).toEqual(before.data.rows[2])
+    const baseline = before.query(target, region, shown).probability
+    const result = after.query(target, region, shown)
+    expect(result.probability).toBe(baseline)
+    expect(result.others).toHaveLength(2)
+    for (const c of result.others) expect(c.probability).toBeCloseTo(baseline, 8)
+    for (const c of after.data.rows.slice(3)) expect(c.variance).toBeCloseTo(4, 8)
   })
   it('queries moments, composed variables, weighted events, density and quantiles from their laws', () => {
     const v = build(
@@ -51,8 +78,10 @@ describe('Variable workspace', () => {
   })
 })
 it('fits and inspects a valid Gamma Difference while explaining an infeasible CMP', () => {
-  const { data } = build('m=1\nv=30\nX ~ GammaDifferenceMV(m, v)\nY ~ CMPmv(m, v)\nE(X)')
-  expect(data.rows.at(-1)?.name).toBe('X')
+  const { data } = build('m=1\nv=30\nX ~ Poisson(m)\nY ~ CMPmv(m, v)\nZ ~ GammaDifferenceMV(m, v)\nE(Z)')
+  expect(data.rows.slice(2).map((c) => c.name)).toEqual(['X', 'Z'])
+  expect(data.rows[2].variance).toBe(1)
+  expect(data.rows[3].variance).toBeCloseTo(30, 8)
   expect(data.scalars[0].value).toBeCloseTo(1, 10)
   expect(data.issues).toHaveLength(1)
   expect(data.issues?.[0]).toMatchObject({

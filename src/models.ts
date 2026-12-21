@@ -473,6 +473,7 @@ function distribution(body: Node, ctx: Context): Expression {
         f.params.map((p, i) => p.symbol + ' = ' + fmt(values[i])).join(', ') +
         ' from the target moments.'
       : f.name + ' · independent draws.'
+    if (f.id === 'poisson') description = 'λ = ' + fmt(values[0]) + ' · Mean = variance'
     if (f.id === 'normal') gaussian = { mean: values[0], sources: new Map([[name, values[1]]]) }
     if (f.id === 'uniform')
       square = () => squareBeta(exact, values[0], values[1], [{ alpha: 1, beta: 1, mass: 1 }])

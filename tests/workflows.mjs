@@ -33,6 +33,12 @@ const input = async (label, txt) => {
   await a.press('Enter')
 }
 const expect = async (txt) => p.getByText(txt, { exact: true }).first().waitFor()
+const expectDefaultVariables = async () => {
+  await expect('0.797748')
+  assert.equal(await p.locator('.var-badge').innerText(), 'X')
+  assert.deepEqual(await p.locator('.compare strong').allTextContents(), ['0.565309', '0.554214'])
+  for (const name of ['X', 'Y', 'Z']) await btn('Hide ' + name).waitFor()
+}
 const saveCopy = async (label, name) => {
   await click('Project menu')
   const d = p.waitForEvent('download')
@@ -46,7 +52,7 @@ const saveCopy = async (label, name) => {
 }
 try {
   await p.goto(pathToFileURL('Statisticaz.html').href)
-  await expect('0.554214')
+  await expectDefaultVariables()
   await tab('Distributions')
   await expect('0.682689')
   await click('Options for Normal')
@@ -152,7 +158,7 @@ try {
   await click('Project menu')
   await click('New project')
   await click('Create project')
-  await expect('0.554214')
+  await expectDefaultVariables()
   await click('Project menu')
   await click('Open project')
   await p.locator('dialog').getByText('Offline test', { exact: false }).first().click()

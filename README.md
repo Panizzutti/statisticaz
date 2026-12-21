@@ -4,7 +4,7 @@
 
 Statisticaz is an interactive statistics calculator. Define a random variable from a formula, fit its parameters to a mean and variance, or combine it with other variables. Drag a cutoff to compare the same event across distributions.
 
-[![Gamma Difference Poisson and Conway–Maxwell–Poisson at mean 4 and variance 10](docs/variables.png)](https://panizzutti.github.io/statisticaz/)
+[![Poisson, Conway–Maxwell–Poisson and Gamma Difference Poisson at mean 4](docs/variables.png)](https://panizzutti.github.io/statisticaz/)
 
 Calculations run in the browser. The app saves your projects on your device. To work offline, download `Statisticaz.html` using GitHub’s **Download raw file** button and open it in Chrome. The file includes the interface, fonts, math engines and workers.
 
@@ -12,16 +12,17 @@ Calculations run in the browser. The app saves your projects on your device. To 
 
 Open **Variables → Edit all** and enter one definition per line. **Show rows** switches back to the formatted view. Edit a number or drag its slider to update every dependent law. Click a variable to focus it, or use the eye beside another variable to overlay it. The comparison uses the same event for all visible laws.
 
-New projects start with two count laws sharing a mean and variance.
+New projects open with Poisson selected. All three count distributions share the mean `m`. The variance slider `v` controls CMP and Gamma Difference. Poisson always has variance `m`. Set both sliders to 4 to see all three distributions coincide.
 
 ```text
 m = 4
 v = 10
-X ~ GammaDifferenceMV(m, v)
+X ~ Poisson(m)
 Y ~ CMPmv(m, v)
+Z ~ GammaDifferenceMV(m, v)
 ```
 
-Select **Parameters** above the chart to switch coordinates or link a law to m and v. You can also enter native parameters directly on a line.
+Choose CMP or Gamma Difference, then select **Parameters** above the chart to switch coordinates or link a law to m and v. You can also enter native parameters directly on a line.
 
 | Definition                           | Meaning                                                                            |
 | ------------------------------------ | ---------------------------------------------------------------------------------- |

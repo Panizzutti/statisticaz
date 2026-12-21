@@ -2,8 +2,8 @@ import { initialSimulation } from './projects'
 
 export const examples = [
   {
-    name: 'Compare at matched moments',
-    note: 'Gamma Difference and CMP share the same mean and variance.',
+    name: 'Poisson, CMP and Gamma Difference',
+    note: 'All three share the mean. CMP and Gamma Difference also share the variance.',
     ...initialSimulation,
   },
   {

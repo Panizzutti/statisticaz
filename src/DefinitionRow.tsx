@@ -119,7 +119,7 @@ function Control({
     if (id.startsWith('fit')) return [{ id, m: p[3], v: p[4], lo: val(p[1]), hi: val(p[2]) }]
     if (id === 'moments') return [{ id, m: p[1], v: p[2] }]
     if (id.endsWith('mv')) return [{ id, m: p[0], v: p[1] }]
-    if (id === 'gammadifference' || id === 'gdpoisson') return [{ id, m: p[0], v: '' }]
+    if (['gammadifference', 'gdpoisson', 'poisson', 'pois'].includes(id)) return [{ id, m: p[0], v: '' }]
     return []
   })
   const isMean = uses.some((u) => u.m === name),
@@ -135,6 +135,7 @@ function Control({
     const cmp = ['cmpmv', 'compoissonmv'].includes(u.id)
     const integer = cmp || u.id.startsWith('gd') || u.id.startsWith('gammadifference') || u.id === 'fitpmf'
     if (name === u.m) {
+      if (u.id === 'poisson' || u.id === 'pois') lower = Math.max(0, lower)
       if (integer || u.id === 'gammamv' || u.id === 'lognormalmv') lower = 0.01
       if (u.id === 'betamv') {
         lower = 0.001

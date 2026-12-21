@@ -24,8 +24,7 @@ type Props = {
 }
 const clamp = (x: number, l: number, r: number) => Math.min(r, Math.max(x, l))
 const pos = (x: number) => +x.toFixed(2)
-function snap(c: Curve, x: number, dir = 0) {
-  const xs = c.trace?.x
+function snap(xs: number[] | undefined, x: number, dir = 0) {
   if (!xs) return Math.round(x) + dir
   let i = xs.findIndex((t) => t >= x)
   if (i < 0) i = xs.length - 1
@@ -324,6 +323,12 @@ export function Plot({ s, curves, selected, update, action, full, expand }: Prop
     () => curves.filter((c) => c.visible).sort((a, b) => +(a.index === s.active) - +(b.index === s.active)),
     [curves, s.active],
   )
+  // An event applies to the whole comparison, including tails beyond the selected series.
+  const cutoffs = useMemo(() => {
+    if (!selected.group || selected.group.count < 2) return selected.trace?.x
+    const xs = visible.flatMap((c) => (c.trace?.discrete ? c.trace.x : []))
+    return [...new Set(xs)].sort((a, b) => a - b)
+  }, [selected, visible])
   const v = useMemo(() => {
     if (s.view) return s.view
     const box = autoView(visible.length ? visible : [selected], s.plot)
@@ -380,7 +385,7 @@ export function Plot({ s, curves, selected, update, action, full, expand }: Prop
   }
   function moveBound(k: 'a' | 'b', x: number) {
     const cut = selected.f.discrete
-      ? snap(selected, x)
+      ? snap(cutoffs, x)
       : Number(x.toFixed(Math.max(2, Math.min(12, Math.ceil(-Math.log10(dx / w))))))
     update({
       [k]:
@@ -404,7 +409,7 @@ export function Plot({ s, curves, selected, update, action, full, expand }: Prop
     }
   }
   const trace = pinned ?? hover,
-    tx = trace === null ? null : selected.f.discrete ? snap(selected, trace) : trace
+    tx = trace === null ? null : selected.f.discrete ? snap(selected.trace?.x, trace) : trace
   const ty = tx === null ? null : read(selected, s.plot, tx)
   const traceOn =
     tx !== null &&
@@ -508,7 +513,7 @@ export function Plot({ s, curves, selected, update, action, full, expand }: Prop
                   moveBound(
                     k,
                     selected.f.discrete
-                      ? snap(selected, x, (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1))
+                      ? snap(cutoffs, x, (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1))
                       : x +
                           (e.key === 'ArrowLeft' ? -1 : 1) * (tickStep(dx, 8) * 0.01) * (e.shiftKey ? 10 : 1),
                   )

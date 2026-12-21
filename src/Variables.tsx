@@ -1,7 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import {
   ArrowRightLeft,
-  ArrowRight,
   BookOpen,
   ChevronDown,
   Code2,
@@ -10,7 +9,7 @@ import {
   HelpCircle,
   List,
   Plus,
-  SlidersHorizontal,
+  Settings,
 } from 'lucide-react'
 import { initialDist, type DistState } from './probability'
 import type { Simulation } from './projects'
@@ -299,6 +298,13 @@ export default function Variables({ value, onChange, notify }: Props) {
                   <HelpCircle size={15} />
                   Syntax
                 </button>
+                <button
+                  title="Calculation settings"
+                  aria-label="Calculation settings"
+                  onClick={() => open('settings')}
+                >
+                  <Settings size={16} />
+                </button>
               </div>
             </div>
             {mixed && settings.plot === 'density' && (
@@ -322,11 +328,6 @@ export default function Variables({ value, onChange, notify }: Props) {
               />
             )}
           </div>
-          <button className="atlas-link" onClick={() => open('settings')}>
-            <SlidersHorizontal size={16} />
-            Calculation settings
-            <ArrowRight size={15} />
-          </button>
         </aside>
       )}
       <div className="chart-space" aria-busy={busy}>

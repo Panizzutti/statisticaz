@@ -15,8 +15,8 @@ export type Simulation = {
   revision?: 2
 }
 export const initialSimulation: Simulation = {
-  source: 'm = 4\nv = 10\nX ~ GammaDifferenceMV(m, v)\nY ~ CMPmv(m, v)',
-  shown: ['X', 'Y'],
+  source: 'm = 4\nv = 10\nX ~ Poisson(m)\nY ~ CMPmv(m, v)\nZ ~ GammaDifferenceMV(m, v)',
+  shown: ['X', 'Y', 'Z'],
   revision: 2,
   region: { mode: 'between', a: 2, b: 6, p: 0.95 },
   count: 10000,
@@ -251,6 +251,17 @@ export function readProject(value: unknown): Project {
   }
   return doc
 }
+
+// Only refresh the untouched starter on automatic startup. Imports and explicit opens
+// keep the exact saved comparison, even if it matches the old starter.
+export function restoreProject(value: unknown): Project {
+  const doc = readProject(value)
+  const source = 'm = 4\nv = 10\nX ~ GammaDifferenceMV(m, v)\nY ~ CMPmv(m, v)'
+  if (doc.sim.source !== source) return doc
+  const previous = schema.parse({ ...fresh(), sim: { ...initialSimulation, source, shown: ['X', 'Y'] } })
+  return JSON.stringify(doc) === JSON.stringify(previous) ? fresh() : doc
+}
+
 export function fromLink(hash: string) {
   if (hash.length > 32000) throw Error()
   const bytes = Uint8Array.from(atob(hash.slice(6).replaceAll('-', '+').replaceAll('_', '/')), (c) =>

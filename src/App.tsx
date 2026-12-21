@@ -29,6 +29,7 @@ import {
   saveProject,
   savedProjects,
   readProject,
+  restoreProject,
   fromLink,
   type Page,
   type Project,
@@ -72,7 +73,7 @@ export default function App() {
     async function restore() {
       try {
         const rows = await savedProjects()
-        if (rows.length) load(readProject(rows[0].doc), rows[0].id)
+        if (rows.length) load(restoreProject(rows[0].doc), rows[0].id)
       } catch {
         failed(true)
       }

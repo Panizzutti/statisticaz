@@ -361,7 +361,7 @@
   font-size: 15px;
   margin-bottom: 5px;
 }
-@media (min-width: 761px) and (max-height: 820px) {
+@media (min-width: 761px) and (max-height: 895px) {
   .definition {
     padding-block: 9px;
     min-height: 62px;
@@ -380,14 +380,31 @@
   .variables .probability-section {
     padding-block: 13px;
   }
-  .variables .atlas-link {
-    padding-block: 10px;
-  }
   .variables .result {
     padding-block: 8px;
   }
   .variables .result-num {
     margin-top: 0;
+  }
+}
+@media (min-width: 761px) and (max-height: 790px) {
+  .definition {
+    padding-block: 5px;
+    min-height: 56px;
+  }
+  .definition.control {
+    padding-block: 5px;
+    min-height: 44px;
+  }
+  .expression {
+    gap: 2px;
+  }
+  .variables .probability-section,
+  .formula-actions {
+    padding-block: 8px;
+  }
+  .variables .compare {
+    padding-top: 5px;
   }
 }
 @media (max-width: 1060px) and (min-width: 761px) {

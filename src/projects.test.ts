@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { fresh, readProject } from './projects'
+import { fresh, readProject, restoreProject } from './projects'
 import { simulate } from './models'
 import { newDist } from './probability'
 import { examples } from './data/table'
@@ -46,4 +46,31 @@ test('upgrades the earlier untouched demo and keeps user-authored definitions an
   expect(readProject(old)).toEqual(fresh())
   const user = { ...old, sim: { ...old.sim, source: 'Z ~ Normal(1,2)', seed: 73 } }
   expect(readProject(user)).toEqual({ ...user, sim: { ...user.sim, revision: 2 } })
+})
+
+test('only replaces the untouched two-law starter during automatic restore', () => {
+  const old = {
+    ...fresh(),
+    sim: {
+      source: 'm = 4\nv = 10\nX ~ GammaDifferenceMV(m, v)\nY ~ CMPmv(m, v)',
+      shown: ['X', 'Y'],
+      revision: 2,
+      region: { mode: 'between', a: 2, b: 6, p: 0.95 },
+      count: 10000,
+      seed: 42,
+      target: 'X',
+    },
+  }
+  expect(restoreProject(old)).toEqual(fresh())
+  expect(readProject(old)).toEqual(old)
+  for (const edited of [
+    { ...old, name: 'My comparison' },
+    { ...old, page: 'graph' },
+    { ...old, sim: { ...old.sim, source: old.sim.source.replace('m = 4', 'm = 5') } },
+    { ...old, sim: { ...old.sim, region: { ...old.sim.region, b: 7 } } },
+    { ...old, sim: { ...old.sim, shown: ['X'] } },
+    { ...old, graph: { ...old.graph, grid: !old.graph.grid } },
+    { ...old, data: { ...old.data, rows: [['2', '3']] } },
+  ])
+    expect(restoreProject(edited)).toEqual(edited)
 })
