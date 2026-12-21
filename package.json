@@ -10,7 +10,7 @@
     "build": "tsc --noEmit && vite build && node scripts/standalone.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 5187 --strictPort",
     "test": "vitest run",
-    "test:browser": "node tests/variables.mjs && node tests/workflows.mjs && node tests/families.mjs",
+    "test:browser": "node tests/variables.mjs && node tests/editor.mjs && node tests/workflows.mjs && node tests/families.mjs",
     "screens": "node tests/screens.mjs"
   },
   "dependencies": {

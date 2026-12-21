@@ -661,3 +661,67 @@
   max-height: 180px;
   overflow-wrap: anywhere;
 }
+.editor-tip {
+  margin-top: 7px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.editor-tip kbd {
+  white-space: nowrap;
+  color: var(--deep);
+}
+.template-list .add-pdf {
+  grid-column: 1/-1;
+  background: #f6f9ff;
+  color: var(--deep);
+  border-color: #d3dfff;
+}
+.template-list .add-pdf code {
+  font:
+    12.5px/1.5 'Inter Variable',
+    sans-serif;
+}
+.named-pdf {
+  display: grid;
+  gap: 14px;
+}
+.named-pdf label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.named-pdf .field {
+  font: 13px/1.5 var(--mono);
+  min-width: 0;
+}
+.named-pdf textarea.field {
+  height: auto;
+  resize: vertical;
+  min-height: 60px;
+}
+.named-pdf p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.named-pdf [role='alert'] {
+  color: #a52e20;
+}
+.pdf-preview {
+  padding: 12px;
+  background: #f4f7ff;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.pdf-preview code {
+  font-size: 13px;
+  color: var(--deep);
+}
+.pdf-preview p {
+  margin-top: 7px;
+}
+.named-pdf .actions {
+  margin-top: 0;
+}

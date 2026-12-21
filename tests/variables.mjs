@@ -35,7 +35,7 @@ try {
   assert.equal(await btn('Sample').count(), 0)
   assert.equal(await field('Mean').inputValue(), '4')
   assert.equal(await field('Variance').inputValue(), '10')
-  const definitions = ['X ~ Poisson(m)', 'Y ~ CMPmv(m, v)', 'Z ~ GammaDifferenceMV(m, v)']
+  const definitions = ['X ~ Poisson(m)', 'Y ~ CMPmv(m, v)', 'Z ~ GammaDiffPoissonMV(m, v)']
   assert.deepEqual(
     await page.locator('.row-eye').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label'))),
     ['Hide X', 'Hide Y', 'Hide Z'],
@@ -158,7 +158,7 @@ try {
     await ready()
     assert.equal(await page.locator('[role=alert]').count(), 0, name)
     assert(!/NaN|Infinity|undefined/.test(await page.locator('.plot > svg').innerHTML()), name)
-    if (name === 'Build Gamma Difference from S') {
+    if (name === 'Build GammaDiffPoisson from S') {
       assert.equal(await page.locator('.scalar strong').filter({ hasText: '2.825' }).count(), 2)
     }
     if (name === 'Fit a custom density') {

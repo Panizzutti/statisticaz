@@ -74,3 +74,20 @@ test('only replaces the untouched two-law starter during automatic restore', () 
   ])
     expect(restoreProject(edited)).toEqual(edited)
 })
+
+test('round-trips custom slider limits and only renames the untouched previous starter', () => {
+  const doc = fresh()
+  const previous = {
+    ...doc,
+    sim: { ...doc.sim, source: doc.sim.source.replace('GammaDiffPoissonMV', 'GammaDifferenceMV') },
+  }
+  expect(restoreProject(previous)).toEqual(doc)
+  const edited = {
+    ...previous,
+    sim: { ...previous.sim, ranges: { m: { lo: 1, hi: 50 } } },
+    dist: { ...doc.dist, list: [{ ...doc.dist.list[0], ranges: { mu: { lo: -25, hi: 42 } } }] },
+  }
+  expect(restoreProject(edited)).toEqual(edited)
+  expect(readProject(JSON.parse(JSON.stringify(edited)))).toEqual(edited)
+  expect(() => readProject({ ...doc, sim: { ...doc.sim, ranges: { m: { lo: 3, hi: 3 } } } })).toThrow()
+})

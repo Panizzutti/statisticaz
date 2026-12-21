@@ -1,4 +1,4 @@
-import { familyExpander, args } from './families'
+import { familyExpander, args, definesLaw, lawMethods } from './families'
 import { simulate, type Column } from './models'
 import { analyzeVariable, queryVariable, type VariableAnalysis } from './variableAnalysis'
 import type { Simulation } from './projects'
@@ -32,6 +32,7 @@ export const queryRE =
 function prepare(s: string, issue: (line: number, message: string) => void) {
   const expand = familyExpander()
   const queries: Calculation[] = []
+  const objects = new Set<string>()
   const lines = s.split(/\r?\n/)
   const names = new Set(lines.map((l) => l.trim().match(/^[a-zA-Z_]\w*/)?.[0]))
   let seq = 0
@@ -51,7 +52,15 @@ function prepare(s: string, issue: (line: number, message: string) => void) {
     try {
       const bare = l.split('#')[0]
       if (bare.length > 1024) throw Error('Limit each line to 1,024 characters.')
-      const expanded = expand(bare)
+      let expanded = expand(bare)
+      const def = expanded.match(/^\s*(\w+)\s*=\s*(\w+)\s*\((.*)\)\s*$/)
+      if (def && definesLaw(def[2], args(def[3]).length)) objects.add(def[1])
+      const call = expanded.match(/^\s*(\w+)(?:\.(\w+))?\s*\((.*)\)\s*$/)
+      if (call && (call[2] || objects.has(call[1]))) {
+        const method = call[2]?.toLowerCase() || 'pdf'
+        if (!lawMethods.includes(method)) throw Error('Use a method such as .pdf(x) or .cdf(x).')
+        expanded = method + '(' + call[1] + (call[3].trim() ? ', ' + call[3] : '') + ')'
+      }
       const match = expanded.match(queryRE)
       if (!match) return expanded
       const fn = match[1].toLowerCase(),

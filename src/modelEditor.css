@@ -1,0 +1,74 @@
+.model-suggest {
+  position: fixed;
+  z-index: 100;
+  background: white;
+  width: min(372px, calc(100vw - 16px));
+  border: 1px solid #d5deef;
+  box-shadow:
+    0 10px 32px #223a6f1c,
+    0 2px 6px #223a6f12;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.model-suggest [role='listbox'] {
+  position: relative;
+  max-height: min(252px, 34dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+.model-suggest button,
+.signature {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  width: 100%;
+  padding: 7px 10px;
+  gap: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 7px;
+}
+.model-suggest button[aria-selected='true'] {
+  background: var(--tint);
+  color: var(--deep);
+}
+.model-suggest button:hover {
+  background: #f2f5fc;
+}
+.model-suggest code {
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 100%;
+}
+.model-suggest code span {
+  font-weight: 400;
+  color: #485971;
+}
+.model-suggest small,
+.model-suggest footer {
+  font-size: 11.5px;
+  color: #62718a;
+}
+.model-suggest footer {
+  border-top: 1px solid var(--line);
+  padding: 7px 13px;
+}
+.model-suggest .signature {
+  background: #f7f9ff;
+  padding: 12px 14px;
+  border-radius: 0;
+}
+.model-suggest .signature b {
+  color: var(--blue);
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .model-suggest footer {
+    display: none;
+  }
+  .model-suggest [role='listbox'] {
+    max-height: min(185px, 24dvh);
+  }
+}

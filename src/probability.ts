@@ -1,9 +1,10 @@
+import type { Ranges } from './SliderRange'
 import { families, lawFor, probability, type Law, type Family } from './laws'
 
 export const colors = ['#315efb', '#e35430', '#079982', '#9151db', '#cc4081', '#be830e']
 export type Region = 'between' | 'left' | 'right' | 'outside'
 export type Plot = 'density' | 'cdf' | 'sf'
-export type Series = { id: string; values: number[]; color: string; visible: boolean }
+export type Series = { ranges?: Ranges; id: string; values: number[]; color: string; visible: boolean }
 export type Curve = Series & { law: Law; f: Family; index: number }
 export type PlotCurve = Omit<Curve, 'law' | 'f'> & {
   law: Pick<Law, 'pdf' | 'cdf' | 'sf' | 'mean' | 'domain'> & { quantile?: Law['quantile'] }

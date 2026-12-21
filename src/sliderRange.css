@@ -1,0 +1,176 @@
+.slider-range {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  color: #586780;
+  --series: var(--blue);
+}
+.slider-range .limit {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: text;
+  border-radius: 4px;
+  padding: 0 3px;
+  line-height: 20px;
+  font-size: 11px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.slider-range .limit span {
+  color: #71819b;
+  font: inherit;
+  font-weight: 450;
+}
+.slider-range .limit input {
+  font:
+    500 11.5px 'Inter Variable',
+    sans-serif;
+  color: inherit;
+  text-align: center;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  background: none;
+  height: 20px;
+  outline: none;
+  border: none;
+  border-bottom: 1px dashed #b6c2d6;
+  cursor: text;
+}
+.slider-range.manual .limit {
+  color: var(--deep);
+}
+.slider-range .limit:focus-within,
+.slider-range .limit:hover {
+  background: #edf3ff;
+  color: var(--deep);
+}
+.slider-range .limit:focus-within {
+  box-shadow: 0 0 0 1px var(--blue);
+  z-index: 2;
+}
+.slider-range .limit:focus-within input {
+  min-width: 4ch;
+  border-color: transparent;
+}
+.slider-range .range-reset {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  color: var(--blue);
+}
+.slider-range .range-reset:hover {
+  background: var(--tint);
+}
+.slider-range .range-error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 5;
+  background: #fff2ee;
+  border-radius: 6px;
+  padding: 4px 7px;
+  color: #a52e20;
+  font-size: 12px;
+  box-shadow: var(--shadow);
+}
+.definition .slider-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: 20px 20px;
+  gap: 0;
+  align-items: center;
+  margin-inline: 3px 7px;
+}
+.definition .slider-range .track {
+  grid-row: 1;
+  grid-column: 1/-1;
+  padding: 0 3px;
+  height: 20px;
+}
+.definition .slider-range .limit {
+  grid-row: 2;
+  max-width: 100%;
+}
+.definition .slider-range .lo {
+  grid-column: 1;
+  justify-self: start;
+}
+.definition .slider-range .hi {
+  grid-column: 3;
+  justify-self: end;
+}
+.definition .slider-range .range-reset {
+  grid-column: 2;
+  grid-row: 2;
+}
+.definition .slider-range .limit:focus-within {
+  max-width: none;
+}
+.parameter .slider-range {
+  margin-top: 4px;
+  --series: inherit;
+}
+.parameter .slider-range .track {
+  flex: 1;
+  min-width: 50px;
+  padding: 0;
+}
+@media (max-width: 370px), (min-width: 761px) and (max-width: 1200px) {
+  .definition .slider-range.manual .limit span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .slider-range .limit:focus-within input {
+    font-size: 16px;
+  }
+}
+.parameter-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sg-slider input[type='range'] {
+  flex: 1;
+}
+.definition .rname {
+  max-width: 34%;
+  overflow: hidden;
+}
+.definition .rname .katex {
+  white-space: nowrap;
+}
+.definition .slider-range {
+  container-type: inline-size;
+}
+@container (max-width:110px) {
+  .definition .slider-range .limit span {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .definition.control .rname {
+    display: grid;
+    gap: 0;
+    justify-items: start;
+    max-width: 20%;
+  }
+  .definition.control .rname b {
+    font-size: 12px;
+    min-width: 0;
+  }
+  .definition.control .field:not(.row-input) {
+    width: 53px;
+    padding: 4px 6px;
+  }
+  .definition.control .slider-range {
+    margin-inline: 0 4px;
+  }
+}

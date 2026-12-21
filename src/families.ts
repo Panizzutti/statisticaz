@@ -1,3 +1,11 @@
+export const lawConstructor = /^(?:pdf|density|pmf|cdf|quantile|discrete|fitpdf|fitdensity|fitpmf)$/i
+export const lawMethods = ['pdf', 'pmf', 'cdf', 'sf', 'quantile', 'mean', 'variance', 'sd', 'median']
+
+// A two-argument call like pdf(D, x) is an evaluation, not a new law.
+export function definesLaw(fn: string, length: number) {
+  return lawConstructor.test(fn) && (length !== 2 || fn.toLowerCase() === 'discrete')
+}
+
 // Split only at the outer level so nested expressions like max(X, Y) remain one argument.
 export function args(text: string) {
   const parts: string[] = []
@@ -45,7 +53,7 @@ export function familyExpander() {
       const bindings = new Map(params.map((p, i) => [p, '(' + values[i] + ')']))
       const call = body.replace(/\b[A-Za-z_]\w*\b/g, (word) => bindings.get(word) ?? word)
       const before = out + text.slice(last, token.index)
-      const root = /^\s*\w+\s*[~∼]\s*$/.test(before) && !text.slice(end).trim()
+      const root = /^\s*\w+\s*[~∼=]\s*$/.test(before) && !text.slice(end).trim()
       out = before + (root ? call : '(' + call + ')')
       if (out.length > 1024) throw Error('Simplify this function definition.')
       last = end
@@ -57,7 +65,18 @@ export function familyExpander() {
   }
   return (s: string) => {
     const definition = s.match(/^\s*([A-Za-z_]\w*)\s*\(([^()]*)\)\s*=\s*(.+?)\s*$/)
-    if (!definition) return expand(s)
+    if (!definition) {
+      // A single-argument helper can supply a weight directly, e.g. D = PDF(f, 0, 1).
+      const weight = s.replace(
+        /^([\w\s]+[~∼=]\s*)(PDF|Density|PMF|CDF|Quantile)(\s*\(\s*)(\w+)(?=\s*[,)])/i,
+        (all, left, kind, open, name) => {
+          if (definitions.get(name)?.params.length !== 1) return all
+          const arg = /^pmf$/i.test(kind) ? 'k' : /^quantile$/i.test(kind) ? 'p' : 'x'
+          return left + kind + open + name + '(' + arg + ')'
+        },
+      )
+      return expand(weight)
+    }
     const [, name, signature, body] = definition
     const params = signature.split(',').map((p) => p.trim())
     if (

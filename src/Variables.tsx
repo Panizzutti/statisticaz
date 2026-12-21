@@ -1,3 +1,5 @@
+import { withRange } from './SliderRange'
+import { ModelEditor } from './ModelEditor'
 import { useEffect, useState, type CSSProperties } from 'react'
 import {
   ArrowRightLeft,
@@ -17,14 +19,14 @@ import { CountSettings } from './CountSettings'
 import { Plot } from './Plot'
 import { DefinitionRow } from './DefinitionRow'
 import { Readout, Probability } from './VariableReadout'
-import { examples, templates } from './variableExamples'
+import { examples, templates, nextNames } from './variableExamples'
 import { useVariables } from './useVariables'
 import { Modal, Numeric, Tex, type Notify } from './ui'
 import type { RangeQuery } from './variableModel'
 import './variables.css'
 
 type Props = { value: Simulation; onChange: (s: Simulation, separate?: boolean) => void; notify: Notify }
-type Dialog = 'parameters' | 'examples' | 'guide' | 'settings' | 'add'
+type Dialog = 'parameters' | 'examples' | 'guide' | 'settings' | 'add' | 'pdf'
 const emptyRange: RangeQuery = { mode: 'between', a: 0, b: 1, p: 0.95 }
 
 export default function Variables({ value, onChange, notify }: Props) {
@@ -32,6 +34,7 @@ export default function Variables({ value, onChange, notify }: Props) {
   const [dialog, open] = useState<Dialog>()
   const [editing, edit] = useState(-1)
   const [full, expand] = useState(false)
+  const [suggesting, showing] = useState<number>()
   const [code, raw] = useState(false)
   const [options, set] = useState<Partial<DistState>>({})
   const [slow, waiting] = useState(false)
@@ -51,7 +54,7 @@ export default function Variables({ value, onChange, notify }: Props) {
   const shown = curves.filter((c) => c.visible).map((c) => c.id)
   const message = error.match(/^Line (\d+) · (.*)/)
   const fault = message ? Number(message[1]) - 1 : -1
-  const issues = busy || error ? [] : (result.issues ?? [])
+  const issues = busy || error ? [] : (result.issues ?? []).filter((i) => i.line !== suggesting)
   useEffect(() => {
     function press(e: KeyboardEvent) {
       if (e.key === 'Escape' && !dialog) expand(false)
@@ -141,6 +144,7 @@ export default function Variables({ value, onChange, notify }: Props) {
     edit(-1)
     patch(
       {
+        ranges: row ? withRange(value.ranges, row.name) : value.ranges,
         source: ns.join('\n'),
         ...(row?.name === value.target
           ? { target: shown.find((t) => t !== row?.name) ?? '', region: undefined }
@@ -156,6 +160,7 @@ export default function Variables({ value, onChange, notify }: Props) {
         region: 'region' in example ? example.region : undefined,
         plot: 'density',
         source: example.source,
+        ranges: undefined,
         target: example.target,
         shown: example.shown ?? [example.target],
       },
@@ -191,19 +196,24 @@ export default function Variables({ value, onChange, notify }: Props) {
           <div className="dist-scroll">
             {code ? (
               <div className="code-view">
-                <textarea
+                <ModelEditor
                   spellCheck={false}
                   aria-label="Model editor"
+                  onSuggest={showing}
                   value={source}
                   autoFocus
-                  onChange={(e) => {
-                    patch({ source: e.target.value, target: '', shown: [], region: undefined })
+                  onValue={(source) => {
+                    patch({ source, target: '', shown: [], region: undefined })
                     set({ ...options, view: null })
                   }}
                   maxLength={32768}
                   rows={Math.min(17, Math.max(6, lines.length + 1))}
                   placeholder="X ~ Density(x^2, 0, 1)"
                 />
+                <div className="editor-tip">
+                  Type a name followed by <code>.</code> for methods. Press <kbd>Ctrl Space</kbd> for
+                  suggestions.
+                </div>
                 {!busy &&
                   result.scalars.map((q) => (
                     <div key={q.line} className="code-scalar">
@@ -235,7 +245,14 @@ export default function Variables({ value, onChange, notify }: Props) {
                   <DefinitionRow
                     key={i}
                     index={i}
+                    onSuggest={showing}
                     line={l}
+                    ranges={value.ranges}
+                    adjust={(name, limits, definition) => {
+                      const next = lines.slice()
+                      next[i] = definition
+                      patch({ source: next.join('\n'), ranges: withRange(value.ranges, name, limits) }, true)
+                    }}
                     source={source}
                     active={!!curve && selected === curve}
                     editing={editing === i}
@@ -410,12 +427,17 @@ export default function Variables({ value, onChange, notify }: Props) {
           </div>
         </Modal>
       )}
+      {dialog === 'pdf' && <NamedPDF source={source} close={close} add={add} />}
       {dialog === 'add' && (
         <Modal title="Add a definition" close={close} width={630}>
           <div className="template-list">
             <button onClick={() => add()}>
               <FilePlus2 size={16} />
               <b>Blank expression</b>
+            </button>
+            <button className="add-pdf" onClick={() => open('pdf')}>
+              <b>Named PDF</b>
+              <code>Define a density and reuse it by name</code>
             </button>
             {templates(source, active?.name).map(([label, text]) => (
               <button key={label} onClick={() => add(text)}>
@@ -470,6 +492,18 @@ export default function Variables({ value, onChange, notify }: Props) {
               or a transformation. Select a row to isolate it. Use the eye to overlay a second law. Click the
               pencil to edit any definition.
             </p>
+            <h3>Reuse a PDF</h3>
+            <p>
+              Enter <code>D = PDF(x^2, 0, 1)</code> or define <code>f(x) = x^2</code> first and use{' '}
+              <code>D = PDF(f, 0, 1)</code>. The calculator normalizes your weights. Type <code>D.</code> to
+              see available methods. For example, <code>D.cdf(0.5)</code> returns 0.125. You can also use{' '}
+              <code>D(x)</code> inside another formula.
+            </p>
+            <p>
+              Use <code>X ~ D</code> and <code>Y ~ D</code> for independent draws. Use <code>Y = X</code> to
+              share the same draw. A number like <code>shape = 2</code> creates a slider. Click Min or Max to
+              change its range.
+            </p>
             <h3>Custom distributions</h3>
             <p>
               <code>X ~ Density(exp(-abs(x)), -inf, inf)</code>
@@ -492,8 +526,8 @@ export default function Variables({ value, onChange, notify }: Props) {
             <h3>Mean and variance</h3>
             <p>
               Define <code>m = 4</code> and <code>v = 10</code> first. Then enter{' '}
-              <code>X ~ GammaDifferenceMV(m, v)</code> or <code>Y ~ CMPmv(m, v)</code>. Both solve for native
-              parameters. Use <code>GammaDifference(lambda, theta)</code> or <code>CMP(lambda, nu)</code> to
+              <code>X ~ GammaDiffPoissonMV(m, v)</code> or <code>Y ~ CMPmv(m, v)</code>. Both solve for native
+              parameters. Use <code>GammaDiffPoisson(lambda, theta)</code> or <code>CMP(lambda, nu)</code> to
               set them directly.
             </p>
             <p>
@@ -531,5 +565,93 @@ export default function Variables({ value, onChange, notify }: Props) {
         </Modal>
       )}
     </div>
+  )
+}
+
+function NamedPDF({
+  source,
+  close,
+  add,
+}: {
+  source: string
+  close: () => void
+  add: (text: string) => void
+}) {
+  const { unique, name: draw } = nextNames(source)
+  const [name, rename] = useState(unique('D'))
+  const [body, edit] = useState('x^2')
+  const [lo, lower] = useState('0'),
+    [hi, upper] = useState('1')
+  const valid =
+    /^[A-Za-z_]\w{0,39}$/.test(name) && unique(name) === name && name !== 'x' && name !== '__proto__'
+  const formula = name + ' = PDF(' + body.trim() + ', ' + lo.trim() + ', ' + hi.trim() + ')'
+  const badBounds = !lo.trim() || !hi.trim() || Number(lo) >= Number(hi)
+  const error = !valid
+    ? 'Choose an unused name starting with a letter, other than x.'
+    : badBounds
+      ? 'Enter a lower bound smaller than the upper bound.'
+      : !body.trim()
+        ? 'Enter a nonnegative weight in x.'
+        : ''
+  return (
+    <Modal title="Define a PDF" close={close} width={510}>
+      <div className="named-pdf">
+        <label>
+          Name
+          <input
+            className="field"
+            value={name}
+            onChange={(e) => rename(e.target.value.trim())}
+            onFocus={(e) => e.target.select()}
+          />
+        </label>
+        <label>
+          Weight in x
+          <ModelEditor
+            aria-label="Weight in x"
+            spellCheck={false}
+            rows={2}
+            className="field"
+            value={body}
+            before={source + '\n'}
+            onValue={(t) => edit(t.replace(/[\r\n]/g, ' '))}
+            onFocus={(e) => e.target.select()}
+          />
+        </label>
+        <p>Enter a nonnegative formula. Statisticaz normalizes it over the interval below.</p>
+        <div className="calc-fields">
+          <label>
+            Lower bound
+            <input className="field" value={lo} onChange={(e) => lower(e.target.value)} />
+          </label>
+          <label>
+            Upper bound
+            <input className="field" value={hi} onChange={(e) => upper(e.target.value)} />
+          </label>
+        </div>
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : (
+          <div className="pdf-preview">
+            <code>{formula}</code>
+            <p>
+              Use{' '}
+              <code>
+                {draw === name ? unique('T') : draw} ~ {name}
+              </code>{' '}
+              to draw from it, or type <code>{name}.</code> to see its methods.
+            </p>
+          </div>
+        )}
+        <div className="actions">
+          <button className="btn" onClick={close}>
+            Cancel
+          </button>
+          <button className="btn fill" disabled={!!error} onClick={() => add(formula)}>
+            Define PDF
+          </button>
+        </div>
+      </div>
+    </Modal>
   )
 }

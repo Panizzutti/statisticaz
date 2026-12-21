@@ -4,7 +4,7 @@
 
 Statisticaz is an interactive statistics calculator. Define a random variable from a formula, fit its parameters to a mean and variance, or combine it with other variables. Drag a cutoff to compare the same event across distributions.
 
-[![Poisson, Conway–Maxwell–Poisson and Gamma Difference Poisson at mean 4](docs/variables.png)](https://panizzutti.github.io/statisticaz/)
+[![Poisson, Conway–Maxwell–Poisson and GammaDiffPoisson at mean 4](docs/variables.png)](https://panizzutti.github.io/statisticaz/)
 
 Calculations run in the browser. The app saves your projects on your device. To work offline, download `Statisticaz.html` using GitHub’s **Download raw file** button and open it in Chrome. The file includes the interface, fonts, math engines and workers.
 
@@ -12,30 +12,53 @@ Calculations run in the browser. The app saves your projects on your device. To 
 
 Open **Variables → Edit all** and enter one definition per line. **Show rows** switches back to the formatted view. Edit a number or drag its slider to update every dependent law. Click a variable to focus it, or use the eye beside another variable to overlay it. The comparison uses the same event for all visible laws.
 
-New projects open with Poisson selected. All three count distributions share the mean `m`. The variance slider `v` controls CMP and Gamma Difference. Poisson always has variance `m`. Set both sliders to 4 to see all three distributions coincide.
+Click **Min** or **Max** to edit a slider range. Press Enter to save it or Escape to cancel. The circular arrow restores the automatic range. Custom ranges stay with the project.
+
+### Give a PDF a name
+
+Choose **Add → Named PDF** to enter a weight and its support, or type the following in **Edit all**.
+
+```text
+shape = 2
+D = PDF(x^shape, 0, 1)
+X ~ D
+Y ~ D
+D.cdf(0.5)
+D.mean()
+```
+
+Statisticaz normalizes the weight once. With the initial shape, the density is 3x² on [0, 1], the CDF at 0.5 is 0.125 and the mean is 0.75. X and Y are independent draws from D. Use `Y = X` to reuse the same draw. Change `shape` to update all dependent expressions.
+
+Type `D.` to see methods, or `X ~ ` to see available distributions. Arrow keys move through suggestions, Tab or Enter inserts one, and Escape closes the list. Ctrl+Space opens it on demand. The editor highlights the current argument as you type.
+
+You can also write `weight(t) = t^shape` followed by `D = PDF(weight, 0, 1)`. Use `D(x)` or `D.pdf(x)` for the normalized density in a new formula such as `B = PDF(D(x)^2, 0, 1)`. For integer outcomes, try `W = PMF(k, 1, 6)` and `W.pmf(3)`.
+
+### Compare count distributions
+
+New projects open with Poisson selected. All three count distributions share the mean `m`. The variance slider `v` controls CMP and GammaDiffPoisson. Poisson always has variance `m`. Set both sliders to 4 to see all three distributions coincide.
 
 ```text
 m = 4
 v = 10
 X ~ Poisson(m)
 Y ~ CMPmv(m, v)
-Z ~ GammaDifferenceMV(m, v)
+Z ~ GammaDiffPoissonMV(m, v)
 ```
 
-Choose CMP or Gamma Difference, then select **Parameters** above the chart to switch coordinates or link a law to m and v. You can also enter native parameters directly on a line.
+Choose CMP or GammaDiffPoisson, then select **Parameters** above the chart to switch coordinates or choose any two preceding numerical controls for the mean and variance. You can also enter native parameters directly on a line.
 
-| Definition                           | Meaning                                                                            |
-| ------------------------------------ | ---------------------------------------------------------------------------------- |
-| `X ~ GammaDifference(lambda, theta)` | Gamma Difference Poisson with mean λ and dispersion θ                              |
-| `X ~ CMP(lambda, nu)`                | Conway–Maxwell–Poisson with masses proportional to λᵏ/(k!)^ν                       |
-| `X ~ GammaDifferenceMV(m,v)`         | Hold the mean at m and solve for θ                                                 |
-| `X ~ CMPmv(m,v)`                     | Solve for log λ and ν at the requested moments                                     |
-| `X ~ NormalMV(m,v)`                  | Normal with mean m and variance v                                                  |
-| `Y = moments(X,m,v)`                 | Shift and scale X, preserving shared draws. This can move counts off the integers. |
+| Definition                            | Meaning                                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------- |
+| `X ~ GammaDiffPoisson(lambda, theta)` | GammaDiffPoisson with mean λ and dispersion θ                                      |
+| `X ~ CMP(lambda, nu)`                 | Conway–Maxwell–Poisson with masses proportional to λᵏ/(k!)^ν                       |
+| `X ~ GammaDiffPoissonMV(m,v)`         | Hold the mean at m and solve for θ                                                 |
+| `X ~ CMPmv(m,v)`                      | Solve for log λ and ν at the requested moments                                     |
+| `X ~ NormalMV(m,v)`                   | Normal with mean m and variance v                                                  |
+| `Y = moments(X,m,v)`                  | Shift and scale X, preserving shared draws. This can move counts off the integers. |
 
-For Gamma Difference, let S₀ = 0 and Sₖ = λ Q(k/θ, λ/θ) + k P(1+k/θ, λ/θ) for k ≥ 1. P and Q are the lower and upper regularized incomplete gamma functions. The survival probability above k is Sₖ₊₁ − Sₖ. At θ = 1 the law is Poisson. At θ = ½ its variance is λ/2 + (1 − exp(−4λ))/8.
+For GammaDiffPoisson, let S₀ = 0 and Sₖ = λ Q(k/θ, λ/θ) + k P(1+k/θ, λ/θ) for k ≥ 1. P and Q are the lower and upper regularized incomplete gamma functions. The survival probability above k is Sₖ₊₁ − Sₖ. At θ = 1 the law is Poisson. At θ = ½ its variance is λ/2 + (1 − exp(−4λ))/8.
 
-For counts with mean m, put r = m − floor(m). The minimum variance r(1−r) gives the two-point limit on the neighboring integers, or a point mass for integer m. CMP has a maximum variance m(1+m) at ν = 0. Gamma Difference can exceed it. The calculator reports a line-specific error for invalid parameters and keeps independent definitions available.
+For counts with mean m, put r = m − floor(m). The minimum variance r(1−r) gives the two-point limit on the neighboring integers, or a point mass for integer m. CMP has a maximum variance m(1+m) at ν = 0. GammaDiffPoisson can exceed it. The calculator reports a line-specific error for invalid parameters and keeps independent definitions available.
 
 The MV suffix also works with Gamma, Beta, LogNormal, Uniform, Laplace, Logistic and Gumbel. Without MV, Normal takes a standard deviation and Gamma takes shape and scale.
 
@@ -62,14 +85,14 @@ The example gives P(Z ≤ 0.25) = 0.125 and E(X) = 0.75. A family definition wra
 | `CDF(x^2, 0, 1)`                    | A continuous cumulative distribution over the stated range      |
 | `Quantile(sqrt(p))`                 | A quantile function of p on [0, 1]                              |
 
-### Rebuild Gamma Difference by editing S
+### Rebuild GammaDiffPoisson by editing S
 
 ```text
 m = 5.4
 theta = 0.5
 S(j) = if(j <= 0, j, m*gammaQ(j/theta,m/theta) + j*gammaP(j/theta+1,m/theta))
 X ~ PMF(max(0, 2*S(k)-S(k+1)-S(k-1)), 0, 40)
-Y ~ GammaDifference(m,theta)
+Y ~ GammaDiffPoisson(m,theta)
 Var(X)
 Var(Y)
 ```

@@ -14,14 +14,14 @@ describe('Variable workspace', () => {
     expect(q.probability).toBeLessThanOrEqual(1)
     for (const c of model.data.scalars) expect(isFinite(c.value)).toBe(true)
   })
-  it('compares Poisson, CMP and Gamma Difference over the same initial interval', () => {
+  it('compares Poisson, CMP and GammaDiffPoisson over the same initial interval', () => {
     const { source, target, region, shown } = initialSimulation
     expect(source.split('\n')).toEqual([
       'm = 4',
       'v = 10',
       'X ~ Poisson(m)',
       'Y ~ CMPmv(m, v)',
-      'Z ~ GammaDifferenceMV(m, v)',
+      'Z ~ GammaDiffPoissonMV(m, v)',
     ])
     expect(target).toBe('X')
     expect(shown).toEqual(['X', 'Y', 'Z'])
@@ -77,8 +77,8 @@ describe('Variable workspace', () => {
     expect(data.scalars[2].value).toBeCloseTo(0.6, 7)
   })
 })
-it('fits and inspects a valid Gamma Difference while explaining an infeasible CMP', () => {
-  const { data } = build('m=1\nv=30\nX ~ Poisson(m)\nY ~ CMPmv(m, v)\nZ ~ GammaDifferenceMV(m, v)\nE(Z)')
+it('fits and inspects a valid GammaDiffPoisson while explaining an infeasible CMP', () => {
+  const { data } = build('m=1\nv=30\nX ~ Poisson(m)\nY ~ CMPmv(m, v)\nZ ~ GammaDiffPoissonMV(m, v)\nE(Z)')
   expect(data.rows.slice(2).map((c) => c.name)).toEqual(['X', 'Z'])
   expect(data.rows[2].variance).toBe(1)
   expect(data.rows[3].variance).toBeCloseTo(30, 8)
@@ -101,8 +101,8 @@ it('locates errors on user query lines even with implicit intermediate columns',
   expect(data.issues?.map((x) => x.line)).toEqual([2, 3])
   expect(data.scalars[0].value).toBeCloseTo(1)
 })
-it('builds the same Gamma Difference law from an editable survival formula', () => {
-  const { data, query } = build(examples.find((e) => e.name === 'Build Gamma Difference from S')!.source)
+it('builds the same GammaDiffPoisson law from an editable survival formula', () => {
+  const { data, query } = build(examples.find((e) => e.name === 'Build GammaDiffPoisson from S')!.source)
   expect(data.issues).toEqual([])
   expect(data.scalars[0].value).toBeCloseTo(2.82499999995, 8)
   expect(data.scalars[1].value).toBeCloseTo(data.scalars[0].value, 9)
@@ -117,4 +117,53 @@ it('can reuse scalar helpers in other functions, transforms and probabilities', 
   expect(data.scalars[0].value).toBeCloseTo(2 / 3, 10)
   expect(data.scalars[1].value).toBeCloseTo(11 / 3, 10)
   expect(data.rows[1].mean).toBeCloseTo(11 / 3, 10)
+})
+
+it('normalizes a named PDF once, draws independently and reuses the law in expressions', () => {
+  const { data } = build(`shape = 2
+weight(t) = t^shape
+D = PDF(weight, 0, 1)
+X ~ D
+Y ~ D
+D(0.5)
+D.pdf(0.5)
+D.cdf(0.5)
+D.quantile(0.125)
+D.mean()
+D.variance()
+E(X)
+P(Y <= 0.5)
+corr(X,Y)
+Z = D.cdf(X)
+E(Z)
+B = PDF(D(x)^2, 0, 1)
+E(B)
+w = D.pdf(0.5) + D.cdf(0.5)
+E(w)`)
+  expect(data.issues).toEqual([])
+  const values = data.scalars.map((q) => q.value)
+  expect(values).toHaveLength(12)
+  for (const [i, n] of [0.75, 0.75, 0.125, 0.5, 0.75, 0.0375, 0.75, 0.125].entries())
+    expect(values[i]).toBeCloseTo(n, 6)
+  expect(Math.abs(values[8])).toBeLessThan(0.06)
+  expect(values[9]).toBeCloseTo(0.5, 1)
+  expect(values[10]).toBeCloseTo(5 / 6, 6)
+  expect(values[11]).toBeCloseTo(0.875, 6)
+})
+it('uses parameterized and discrete law objects with separate streams', () => {
+  const { data } = build(
+    'Power(t) = PDF(x^t, 0, 1)\nD = Power(2)\nX ~ D\nW = PMF(k, 1, 3)\nK ~ W\nW.pmf(3)\nE(K)\nE(X)',
+  )
+  expect(data.issues).toEqual([])
+  expect(data.scalars[0].value).toBeCloseTo(0.5)
+  expect(data.scalars[1].value).toBeCloseTo(14 / 6)
+  expect(data.scalars[2].value).toBeCloseTo(0.75)
+})
+
+it('reports bad law references at their lines and keeps independent calculations', () => {
+  const { data } = build(
+    'Bad = PDF(-1, 0, 1)\nX ~ Bad\nGood = PDF(1, 0, 1)\nGood.quantile(2)\nGood.cdf(0.25)',
+  )
+  expect(data.issues?.map((i) => i.line)).toEqual([1, 2, 4])
+  expect(data.scalars[0].value).toBeCloseTo(0.25)
 })

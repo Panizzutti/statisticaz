@@ -1,3 +1,4 @@
+import type { Ranges } from './SliderRange'
 import { z } from 'zod'
 import { inflateSync, strFromU8 } from 'fflate'
 import { initialData, type DataState } from './data/table'
@@ -5,6 +6,7 @@ import { initialGraph, type GraphState } from './graph/Graph'
 import { initialDist, evaluate, type DistState } from './probability'
 
 export type Simulation = {
+  ranges?: Ranges
   source: string
   count: number
   seed: number
@@ -15,7 +17,7 @@ export type Simulation = {
   revision?: 2
 }
 export const initialSimulation: Simulation = {
-  source: 'm = 4\nv = 10\nX ~ Poisson(m)\nY ~ CMPmv(m, v)\nZ ~ GammaDifferenceMV(m, v)',
+  source: 'm = 4\nv = 10\nX ~ Poisson(m)\nY ~ CMPmv(m, v)\nZ ~ GammaDiffPoissonMV(m, v)',
   shown: ['X', 'Y', 'Z'],
   revision: 2,
   region: { mode: 'between', a: 2, b: 6, p: 0.95 },
@@ -47,6 +49,12 @@ const n = z.number(),
   i = z.number().int(),
   yes = z.boolean(),
   color = z.string().regex(/^#[0-9a-f]{6}$/i)
+const ranges = z
+  .record(
+    z.string().regex(/^[A-Za-z_]\w*$/),
+    z.object({ lo: n, hi: n }).refine((r) => r.lo < r.hi && Number.isFinite(r.hi - r.lo)),
+  )
+  .optional()
 const view = z.object({ x: n, y: n, span: n.positive(), spanY: n.positive().optional() })
 const row = z.object({
   expr: z.string().max(2000),
@@ -64,7 +72,7 @@ const schema = z.object({
   dist: z
     .object({
       list: z
-        .array(z.object({ id: z.string(), color, visible: yes, values: z.array(n).max(5) }))
+        .array(z.object({ id: z.string(), color, visible: yes, ranges, values: z.array(n).max(5) }))
         .min(1)
         .max(6),
       active: i.min(0),
@@ -151,6 +159,7 @@ const schema = z.object({
         d.rows.every((r) => r.length === d.columns.length),
     ),
   sim: z.object({
+    ranges,
     source: z.string().max(32768),
     count: n,
     seed: n,
@@ -256,9 +265,12 @@ export function readProject(value: unknown): Project {
 // keep the exact saved comparison, even if it matches the old starter.
 export function restoreProject(value: unknown): Project {
   const doc = readProject(value)
-  const source = 'm = 4\nv = 10\nX ~ GammaDifferenceMV(m, v)\nY ~ CMPmv(m, v)'
-  if (doc.sim.source !== source) return doc
-  const previous = schema.parse({ ...fresh(), sim: { ...initialSimulation, source, shown: ['X', 'Y'] } })
+  const pair = 'm = 4\nv = 10\nX ~ GammaDifferenceMV(m, v)\nY ~ CMPmv(m, v)'
+  const triple = 'm = 4\nv = 10\nX ~ Poisson(m)\nY ~ CMPmv(m, v)\nZ ~ GammaDifferenceMV(m, v)'
+  const { source } = doc.sim
+  if (source !== pair && source !== triple) return doc
+  const shown = source === pair ? ['X', 'Y'] : ['X', 'Y', 'Z']
+  const previous = schema.parse({ ...fresh(), sim: { ...initialSimulation, source, shown } })
   return JSON.stringify(doc) === JSON.stringify(previous) ? fresh() : doc
 }
 

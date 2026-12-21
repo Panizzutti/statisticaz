@@ -1,3 +1,4 @@
+import { SliderRange, type Limits, type Ranges } from '../SliderRange'
 import { useMemo, useRef, useState, useEffect, useLayoutEffect } from 'react'
 import {
   Plus,
@@ -64,6 +65,7 @@ export function plotDistribution(
   domain: [number, number],
   cumulative: boolean | 'sf' = false,
   discrete = false,
+  ranges?: Ranges,
 ): GraphState {
   const law = lawFor(id, values)
   const span = domain[1] - domain[0] || 2
@@ -78,8 +80,8 @@ export function plotDistribution(
   const sliders = values.map((v, i) => {
     const param = family.params[i]
     return row(['a', 'b', 'c', 'd'][i] + ' = ' + v, i + 2, {
-      lo: Math.min(param.min, v),
-      hi: Math.max(param.max, v),
+      lo: Math.min(ranges?.[param.key]?.lo ?? param.min, v),
+      hi: Math.max(ranges?.[param.key]?.hi ?? param.max, v),
       step: param.step,
     })
   })
@@ -177,7 +179,7 @@ const examples3: Example[] = [
   },
 ]
 const help: [string, string][] = [
-  ['a = 2', 'Create a slider. Open its menu to adjust the bounds or step.'],
+  ['a = 2', 'Create a slider. Edit Min and Max directly. Open its menu to adjust the step.'],
   [
     'f(x) = a sin(x)',
     'Use earlier rows in a formula. Multiply with * or juxtaposition. Separate names with a space.',
@@ -349,7 +351,7 @@ export default function Graph({ value, onChange }: GraphProps) {
       slider = results[i]?.slider
     const n = slider?.n ?? 0
     return slider
-      ? { lo: r.lo ?? Math.min(-10, n), hi: r.hi ?? Math.max(10, n), step: r.step ?? 0.1 }
+      ? { lo: Math.min(r.lo ?? -10, n), hi: Math.max(r.hi ?? 10, n), step: r.step ?? 0.1 }
       : { lo: r.lo ?? 0, hi: r.hi ?? (value.degrees ? 360 : 2 * Math.PI), step: 0 }
   }
   const last = useRef({ rows, results, update, range })
@@ -467,6 +469,16 @@ export default function Graph({ value, onChange }: GraphProps) {
               const result = results[i]
               const { slider, kind } = result
               const { lo, hi, step } = range(i)
+              const adjustRange = (next?: Limits) => {
+                if (!slider) return
+                play(null)
+                const n = next ? clamp(slider.n, next.lo, next.hi) : slider.n
+                update(i, {
+                  lo: next?.lo,
+                  hi: next?.hi,
+                  ...(n !== slider.n ? { expr: slider.name + ' = ' + n } : {}),
+                })
+              }
               const param = kind === 'parametric' || (kind === 'polar' && !slider)
               const incompatible = surface
                 ? !!result.evaluate && !['curve', 'surface'].includes(kind)
@@ -600,20 +612,27 @@ export default function Graph({ value, onChange }: GraphProps) {
                       >
                         {playing === i ? <Pause size={15} /> : <Play size={15} />}
                       </button>
-                      <span>{pretty(lo, 4)}</span>
-                      <input
-                        aria-label={slider.name + ' slider'}
-                        type="range"
-                        min={lo}
-                        max={hi}
-                        step={step}
-                        value={slider.n}
-                        onChange={(e) => {
-                          stop()
-                          update(i, { expr: slider.name + ' = ' + e.currentTarget.value })
-                        }}
-                      />
-                      <span>{pretty(hi, 4)}</span>
+                      <SliderRange
+                        label={slider.name}
+                        lo={lo}
+                        hi={hi}
+                        manual={r.lo !== undefined || r.hi !== undefined}
+                        pause={() => play(null)}
+                        change={adjustRange}
+                      >
+                        <input
+                          aria-label={slider.name + ' slider'}
+                          type="range"
+                          min={lo}
+                          max={hi}
+                          step={step}
+                          value={slider.n}
+                          onChange={(e) => {
+                            stop()
+                            update(i, { expr: slider.name + ' = ' + e.currentTarget.value })
+                          }}
+                        />
+                      </SliderRange>
                     </div>
                   )}
                   {menu === i && (
@@ -654,14 +673,14 @@ export default function Graph({ value, onChange }: GraphProps) {
                             label="Min"
                             n={lo}
                             onChange={(v) => {
-                              if (v < hi) update(i, { lo: v })
+                              if (v < hi) slider ? adjustRange({ lo: v, hi }) : update(i, { lo: v })
                             }}
                           />
                           <RangeField
                             label="Max"
                             n={hi}
                             onChange={(v) => {
-                              if (v > lo) update(i, { hi: v })
+                              if (v > lo) slider ? adjustRange({ lo, hi: v }) : update(i, { hi: v })
                             }}
                           />
                           {slider && (

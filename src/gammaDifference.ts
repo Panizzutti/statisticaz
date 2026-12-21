@@ -10,11 +10,11 @@ const limit = 50000
 
 function checkMean(mean: number) {
   if (!(Number.isFinite(mean) && mean > 0 && mean <= 1e6))
-    throw Error('Use a positive Gamma Difference mean up to 1,000,000.')
+    throw Error('Use a positive GammaDiffPoisson mean up to 1,000,000.')
 }
 function precisionError(): never {
   throw Error(
-    'The Gamma Difference probabilities could not be resolved at this precision. Try a less extreme dispersion or mean.',
+    'The GammaDiffPoisson probabilities could not be resolved at this precision. Try a less extreme dispersion or mean.',
   )
 }
 
@@ -99,7 +99,7 @@ function kernel(mean: number, theta: number) {
     let k = direction === 1 ? n + 1 : n
     for (; k > 0; k += direction) {
       if (table.size >= limit)
-        throw Error('The Gamma Difference moment sum exceeds 50,000 counts. Reduce the dispersion or mean.')
+        throw Error('The GammaDiffPoisson moment sum exceeds 50,000 counts. Reduce the dispersion or mean.')
       const d = gap(k),
         x = k - mean
       table.set(k, d)
@@ -131,7 +131,7 @@ function kernel(mean: number, theta: number) {
 
 export function makeGammaDifference(mean: number, theta: number): Result {
   checkMean(mean)
-  if (!(Number.isFinite(theta) && theta > 0)) throw Error('Gamma Difference dispersion θ must be positive.')
+  if (!(Number.isFinite(theta) && theta > 0)) throw Error('GammaDiffPoisson dispersion θ must be positive.')
   const description = describe(mean, theta)
   if (theta === 1) return { description, theta, law: lawFor('poisson', [mean]), numerical: false }
   const { variance, third, fourth, pdf, cdf, sf } = kernel(mean, theta)

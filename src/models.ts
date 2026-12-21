@@ -14,8 +14,9 @@ import {
 } from './laws'
 import { makeCustom, makeDiscrete } from './customLaw'
 import { makeGammaDifference, fitGammaDifference } from './gammaDifference'
+import { definesLaw, lawConstructor, lawMethods } from './families'
 
-type CountParameters = { family: 'GammaDifference' | 'CMP'; mv: boolean; lambda: number; dispersion: number }
+type CountParameters = { family: 'GammaDiffPoisson' | 'CMP'; mv: boolean; lambda: number; dispersion: number }
 export type Column = {
   parameters?: CountParameters
   name: string
@@ -37,6 +38,7 @@ type RNG = () => number
 type Gaussian = { mean: number; sources: Map<string, number> }
 type Moments = [number, number, number, number]
 type Expression = {
+  namedLaw?: boolean
   parameters?: CountParameters
   at: (row: number) => number
   discrete: boolean
@@ -104,7 +106,8 @@ function parse(line: string, known: Map<string, Expression>) {
     clean.match(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|<=|>=|==|!=|\S/g) ?? []
   if (tokens.length > 256) fail('Limit each expression to 256 tokens.')
   const [name, assignment] = tokens
-  const root = assignment === '~'
+  const constructor = assignment === '=' && lawConstructor.test(tokens[2])
+  const root = assignment === '~' || constructor
   const localFit = root && /^fit(?:pmf|density|pdf)$/i.test(tokens[2])
   const variable = (s: string) =>
     (localFit && (s === 'a' || s === 'b')) ||
@@ -140,7 +143,20 @@ function parse(line: string, known: Map<string, Expression>) {
       eat(')')
     } else if (s === '[') n = { op: 'list', args: args(']', depth) }
     else if (s === '-' || s === '+') n = { op: s, args: [expression(4, depth + 1)] }
-    else if (s && identifier.test(s) && tokens[i] === '(' && (!variable(s) || (root && i === 3))) {
+    else if (
+      s &&
+      identifier.test(s) &&
+      (tokens[i] === '.' || (tokens[i] === '(' && known.get(s)?.namedLaw))
+    ) {
+      let fn = 'pdf'
+      if (tokens[i] === '.') {
+        i++
+        fn = tokens[i++]?.toLowerCase()
+        if (!lawMethods.includes(fn)) fail('Choose a distribution method such as .pdf(x) or .cdf(x).')
+      }
+      eat('(')
+      n = { op: '@' + fn, args: [{ op: s, args: [] }, ...args(')', depth)] }
+    } else if (s && identifier.test(s) && tokens[i] === '(' && (!variable(s) || (root && i === 3))) {
       i++
       n = { op: '@' + s.toLowerCase(), args: args(')', depth) }
     } else if (s && (identifier.test(s) || Number.isFinite(Number(s)))) n = { op: s, args: [] }
@@ -168,7 +184,9 @@ function parse(line: string, known: Map<string, Expression>) {
   }
   const body = expression(1, 0)
   if (i !== tokens.length) fail('Unexpected “' + tokens[i] + '”. Use * for multiplication.')
-  return { name, body, root: assignment === '~' }
+  // Two arguments in pdf(D, x), cdf(D, x), etc. query a law instead of constructing one.
+  const namedLaw = constructor && body.op.startsWith('@') && definesLaw(body.op.slice(1), body.args.length)
+  return { name, body, root: assignment === '~' || namedLaw, namedLaw }
 }
 
 function arity(op: string, args: unknown[], expected: number) {
@@ -321,6 +339,20 @@ function nativeParameters(id: string, mean: number, variance: number): number[] 
 
 function distribution(body: Node, ctx: Context): Expression {
   const { name, rng } = ctx
+  if (!body.args.length && !body.op.startsWith('@')) {
+    const source = ctx.expressions.get(body.op)
+    const law = source?.exact
+    if (!source?.namedLaw || !law)
+      fail('Define ' + body.op + ' as a distribution first, for example ' + body.op + ' = PDF(x^2, 0, 1).')
+    ctx.parents.add(body.op)
+    return {
+      ...source,
+      namedLaw: false,
+      root: name,
+      at: () => law.sample(rng),
+      description: 'Independent draw from ' + body.op + '.',
+    }
+  }
   const literal = (n: Node) => finite(scalar(n, ctx, 'fixed').at(0))
   if (!body.op.startsWith('@')) fail('Enter a distribution such as Normal(0, 1).')
   const id = body.op.slice(1).replaceAll('_', '')
@@ -335,6 +367,8 @@ function distribution(body: Node, ctx: Context): Expression {
     string,
     (a: number, b: number) => ReturnType<typeof makeGammaDifference> | ReturnType<typeof makeCMP>
   >([
+    ['gammadiffpoisson', makeGammaDifference],
+    ['gammadiffpoissonmv', fitGammaDifference],
     ['gammadifference', makeGammaDifference],
     ['gdpoisson', makeGammaDifference],
     ['gammadifferencemv', fitGammaDifference],
@@ -354,7 +388,7 @@ function distribution(body: Node, ctx: Context): Expression {
     return {
       parameters:
         'theta' in result
-          ? { family: 'GammaDifference', mv, lambda: law.mean, dispersion: result.theta }
+          ? { family: 'GammaDiffPoisson', mv, lambda: law.mean, dispersion: result.theta }
           : { family: 'CMP', mv, lambda: result.lambda, dispersion: result.nu },
       root: name,
       family: id,
@@ -788,6 +822,10 @@ const pairFunctions = new Map<string, Binary>([
   ],
 ])
 
+function isLawQuery(op: string) {
+  return op.startsWith('@') && lawMethods.includes(op.slice(1))
+}
+
 // A pure scalar evaluator for law formulae, fixed bounds and lazy branches.
 // Local arguments range over x, k, p, or u. In a row expression the argument
 // is the row index instead, so no draws are regenerated on repeated references.
@@ -802,6 +840,32 @@ function scalar(
   const { op, args } = n
   const literal = (v: number): Scalar => ({ at: () => v, discrete: true, fixed: true })
   if (op === 'list') return fail('Use a scalar in this expression.')
+  if (isLawQuery(op)) {
+    const fn = op.slice(1)
+    const moment = ['mean', 'variance', 'sd', 'median'].includes(fn)
+    arity(fn, args, moment ? 1 : 2)
+    const name = args[0].op
+    const source = ctx.expressions.get(name)
+    const law = source?.exact
+    if (!source || !law) fail('Use a previously defined distribution with ' + fn + '.')
+    ctx.parents.add(name)
+    if (fn === 'mean') return literal(law.mean)
+    if (fn === 'variance') return literal(law.variance)
+    if (fn === 'sd') return literal(Math.sqrt(law.variance))
+    if (fn === 'median') return literal(law.quantile(0.5))
+    if (fn === 'pmf' && !source.discrete) fail('Use pdf for a density.')
+    const param = scalar(args[1], ctx, scope, fit)
+    const read = fn === 'cdf' ? law.cdf : fn === 'sf' ? law.sf : fn === 'quantile' ? law.quantile : law.pdf
+    return {
+      fixed: param.fixed,
+      discrete: fn === 'quantile' ? source.discrete : param.discrete,
+      at: (i) => {
+        const x = param.at(i)
+        if (fn === 'quantile' && !(x >= 0 && x <= 1)) fail('A quantile probability must be between 0 and 1.')
+        return read(x)
+      },
+    }
+  }
   if (!args.length && !op.startsWith('@')) {
     if (Number.isFinite(Number(op))) return literal(Number(op))
     if (fit && (op === 'a' || op === 'b')) return { at: () => fit[op], fixed: false, discrete: false }
@@ -1372,7 +1436,7 @@ function compile(n: Node, ctx: Context): Expression {
     }
     return { at, discrete: yes.discrete && no.discrete }
   }
-  if (op.startsWith('@') && pairFunctions.has(op.slice(1))) {
+  if (isLawQuery(op) || (op.startsWith('@') && pairFunctions.has(op.slice(1)))) {
     const value = scalar(n, ctx, 'row')
     if (value.fixed) return constant(value.at(0))
     return { at: (i) => finite(value.at(i)), discrete: value.discrete }
@@ -1527,7 +1591,7 @@ export function simulate(
       if (text.length > 1024) fail('Limit each line to 1,024 characters.')
       if (columns.length >= 64 || (columns.length + 1) * count > 2000000)
         throw new ModelLimit('Reduce the number of columns or draws.')
-      const { name, body, root } = parse(text, expressions)
+      const { name, body, root, namedLaw } = parse(text, expressions)
       if (expressions.has(name)) fail('“' + name + '” is already defined.')
       const parents = new Set<string>(),
         rng = stream(seed, name)
@@ -1552,7 +1616,13 @@ export function simulate(
         parameters: root ? plan.parameters : undefined,
         normalizer: plan.normalizer,
       })
-      expressions.set(name, { ...plan, numerical, root: root ? name : undefined, at: (i) => values[i] })
+      expressions.set(name, {
+        ...plan,
+        namedLaw,
+        numerical,
+        root: root ? name : undefined,
+        at: (i) => values[i],
+      })
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Invalid expression.'
       if (!onError || e instanceof ModelLimit) throw new Error('Line ' + (line + 1) + ' · ' + message)

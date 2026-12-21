@@ -17,12 +17,25 @@ export function CountSettings({ active, rows, source, apply, close }: Props) {
   const [second, two] = useState([dispersion, active.variance])
   const lines = source.split('\n'),
     line = lines[active.line - 1]
-  const find = (id: string) =>
-    rows.find((c) => c.name === id && c.line < active.line && c.constant !== undefined)?.constant
-  const m = find('m'),
-    v = find('v')
-  const [link, useShared] = useState(mv && /MV\(\s*m\s*,\s*v\s*\)/i.test(line))
+  const controls = rows.filter((c) => c.line < active.line && c.constant !== undefined)
+  const get = (name?: string) => controls.find((c) => c.name === name)?.constant
+  const attached = line.match(/MV\(\s*(\w+)\s*,\s*(\w+)\s*\)/i)
+  const hasPair = mv && !!attached && get(attached[1]) !== undefined && get(attached[2]) !== undefined
+  const [meanName, chooseMean] = useState(
+    hasPair ? attached![1] : get('m') !== undefined ? 'm' : controls[0]?.name,
+  )
+  const [varianceName, chooseVariance] = useState(
+    hasPair ? attached![2] : get('v') !== undefined ? 'v' : controls.find((c) => c.name !== meanName)?.name,
+  )
+  const [link, useShared] = useState(hasPair)
+  const m = get(meanName),
+    v = get(varianceName)
   const linked = link && moments && m !== undefined && v !== undefined
+  const options = controls.map((c) => (
+    <option key={c.name} value={c.name}>
+      {c.name} = {display(c.constant!, 8)}
+    </option>
+  ))
   const i = +moments,
     a = linked ? m : first[i],
     b = linked ? v : second[i]
@@ -47,7 +60,7 @@ export function CountSettings({ active, rows, source, apply, close }: Props) {
             : ''
   const labelA = moments ? 'Mean μ' : cmp ? 'Rate λ' : 'Mean λ'
   const labelB = moments ? 'Variance σ²' : cmp ? 'Exponent ν' : 'Dispersion θ'
-  const params = linked ? 'm, v' : a + ', ' + b
+  const params = linked ? meanName + ', ' + varianceName : a + ', ' + b
   const newLine = active.name + ' ~ ' + family + (moments ? 'MV' : '') + '(' + params + ')'
   function save() {
     const comment = line.indexOf('#')
@@ -56,7 +69,7 @@ export function CountSettings({ active, rows, source, apply, close }: Props) {
   }
   return (
     <Modal
-      title={(cmp ? 'Conway–Maxwell–Poisson' : 'Gamma Difference Poisson') + ' · ' + active.name}
+      title={(cmp ? 'Conway–Maxwell–Poisson' : 'GammaDiffPoisson') + ' · ' + active.name}
       close={close}
       width={525}
     >
@@ -72,14 +85,21 @@ export function CountSettings({ active, rows, source, apply, close }: Props) {
         {moments && m !== undefined && v !== undefined && (
           <label className="coord-check">
             <input type="checkbox" checked={linked} onChange={(e) => useShared(e.target.checked)} />
-            Use shared controls m and v
+            Use shared controls {meanName} and {varianceName}
           </label>
         )}
         <div className="calc-fields">
           <label>
             {labelA}
             {linked ? (
-              <b>{display(a, 8)}</b>
+              <select
+                className="field"
+                aria-label="Mean control"
+                value={meanName}
+                onChange={(e) => chooseMean(e.target.value)}
+              >
+                {options}
+              </select>
             ) : (
               <Numeric
                 label={labelA}
@@ -93,7 +113,14 @@ export function CountSettings({ active, rows, source, apply, close }: Props) {
           <label>
             {labelB}
             {linked ? (
-              <b>{display(b, 8)}</b>
+              <select
+                className="field"
+                aria-label="Variance control"
+                value={varianceName}
+                onChange={(e) => chooseVariance(e.target.value)}
+              >
+                {options}
+              </select>
             ) : (
               <Numeric
                 label={labelB}

@@ -189,6 +189,7 @@ export default function App() {
       c.law.domain,
       doc.dist.plot === 'sf' ? 'sf' : doc.dist.plot === 'cdf',
       c.f.discrete,
+      c.ranges,
     )
     change({ page: 'graph', graph: { ...g, surfaces: doc.graph.surfaces } }, true)
   }

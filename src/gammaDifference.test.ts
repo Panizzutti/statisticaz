@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeGammaDifference, fitGammaDifference } from './gammaDifference'
 import { lawFor, seeded } from './laws'
 
-describe('Gamma Difference Poisson', () => {
+describe('GammaDiffPoisson', () => {
   // Independent SciPy regularized gamma evaluations using the integrated survival.
   it.each([
     [

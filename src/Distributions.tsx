@@ -1,3 +1,4 @@
+import { SliderRange, bounds, sliderValue, withRange, type Limits } from './SliderRange'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
   Calculator as Calc,
@@ -88,13 +89,23 @@ type Props = {
   graph: (c: Curve) => void
   model: (c: Curve) => void
 }
-function Parameter({ p, v, set }: { p: Param; v: number; set: (v: number) => void }) {
+function Parameter({
+  p,
+  v,
+  set,
+  manual,
+  adjust,
+}: {
+  p: Param
+  v: number
+  set: (v: number) => void
+  manual?: Limits
+  adjust: (range?: Limits) => void
+}) {
   const [playing, play] = useState(false)
   const next = useRef(set)
   next.current = set
-  const lo = Math.min(v, p.min),
-    hi = Math.max(v, p.max),
-    step = p.integer ? 1 : Math.min(p.step, 0.01)
+  const { lo, hi } = bounds(v, { lo: p.min, hi: p.max }, manual)
   const current = useRef(v)
   current.current = v
   useEffect(() => {
@@ -107,7 +118,7 @@ function Parameter({ p, v, set }: { p: Param; v: number; set: (v: number) => voi
         x = Math.min(hi, Math.max(lo, x))
         dir *= -1
       }
-      const value = p.integer ? Math.round(x) : Number(x.toFixed(3))
+      const value = p.integer ? Math.round(x) : sliderValue(x, lo, hi)
       if (value !== current.current) next.current(value)
     }, 40)
     return () => clearInterval(timer)
@@ -129,23 +140,37 @@ function Parameter({ p, v, set }: { p: Param; v: number; set: (v: number) => voi
           }}
         />
       </div>
-      <div className="track">
-        <input
-          aria-label={p.label + ' slider'}
-          type="range"
-          min={lo}
-          max={hi}
-          step={+step.toPrecision(8)}
-          value={v}
-          style={{
-            background:
-              'linear-gradient(to right, var(--series) ' + ((v - lo) / (hi - lo)) * 100 + '%, #e4e8f0 0%)',
-          }}
-          onChange={(e) => {
-            play(false)
-            set(+e.target.value)
-          }}
-        />
+      <div className="parameter-slider">
+        <SliderRange
+          label={p.label}
+          lo={lo}
+          hi={hi}
+          integer={p.integer}
+          manual={!!manual}
+          change={adjust}
+          pause={() => play(false)}
+        >
+          <div className="track">
+            <input
+              aria-label={p.label + ' slider'}
+              type="range"
+              min={lo}
+              max={hi}
+              step={p.integer ? 1 : 'any'}
+              value={v}
+              style={{
+                background:
+                  'linear-gradient(to right, var(--series) ' +
+                  ((v - lo) / (hi - lo)) * 100 +
+                  '%, #e4e8f0 0%)',
+              }}
+              onChange={(e) => {
+                play(false)
+                set(sliderValue(+e.target.value, lo, hi))
+              }}
+            />
+          </div>
+        </SliderRange>
         <button
           className="anim"
           aria-label={(playing ? 'Pause ' : 'Animate ') + p.label}
@@ -414,6 +439,15 @@ export default function Distributions({ value: s, onChange, graph, model, notify
                         key={p.key}
                         p={p}
                         v={c.values[j]}
+                        manual={c.ranges?.[p.key]}
+                        adjust={(next) => {
+                          const values = c.values.slice()
+                          if (next) values[j] = Math.max(next.lo, Math.min(next.hi, values[j]))
+                          edit(i, {
+                            ranges: withRange(c.ranges, p.key, next),
+                            ...(values[j] !== c.values[j] ? { values } : {}),
+                          })
+                        }}
                         set={(n) => {
                           const values = c.values.slice()
                           values[j] = n
