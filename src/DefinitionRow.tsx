@@ -3,7 +3,7 @@ import { ModelEditor } from './ModelEditor'
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Eye, EyeOff, Pencil, X } from 'lucide-react'
 import { parse, tex } from './graph/engine'
-import { args } from './families'
+import { args, countFamily } from './families'
 import { Numeric, Tex, display } from './ui'
 import type { PlotCurve } from './probability'
 import type { VariableResult } from './variableModel'
@@ -76,7 +76,8 @@ function Formula({ line }: { line: string }) {
   let formula = ''
   if (def) {
     const [, id, assign, expr] = def
-    const named = expr.match(/^(CMP|GDPoisson|GDP|GammaDifference|GammaDiffPoisson)(MV)?\((.*)\)$/i)
+    const named = expr.match(/^(\w+)\s*\((.*)\)$/)
+    const count = named && countFamily(named[1])
     const custom = expr.match(/^(Fit)?(Density|PDF|PMF|CDF|Quantile)\((.*)\)$/i)
     if (custom && (assign !== '=' || args(custom[3]).length !== 2)) {
       const kind = custom[2].toLowerCase()
@@ -91,11 +92,11 @@ function Formula({ line }: { line: string }) {
           ')' +
           (op === 'f' || op === 'p' ? '\\propto ' : '=') +
           body
-    } else if (named && assign !== '=') {
-      const f = /^cmp$/i.test(named[1]) ? 'CMP' : 'GammaDiffPoisson'
-      const sub = named[2] ? '_{\\mu,\\,\\sigma^2}' : ''
-      const arg = math('(' + named[3] + ')')
-      if (arg) formula = short(id) + '\\sim\\operatorname{' + f + '}' + sub + arg
+    } else if (named && count) {
+      const sub = /mv$/i.test(named[1]) ? '_{\\mu,\\,\\sigma^2}' : ''
+      const arg = math('(' + named[2] + ')')
+      if (arg)
+        formula = short(id) + (assign === '=' ? '=' : '\\sim') + '\\operatorname{' + count + '}' + sub + arg
     } else {
       const body = math(expr)
       if (body) formula = short(id) + (assign === '=' ? '=' : '\\sim ') + body
@@ -125,13 +126,22 @@ function Control({
       .map((d) => [d[1], +d[2]]),
   )
   const val = (s: string) => constants.get(s) ?? Number(s)
-  const uses = lines.flatMap<{ id: string; m: string; v: string; lo?: number; hi?: number }>((line) => {
+  const uses = lines.flatMap<{
+    id: string
+    m: string
+    v: string
+    lo?: number
+    hi?: number
+    rate?: string
+    dispersion?: string
+  }>((line) => {
     const law = line.split('#')[0].match(/[~∼=]\s*(\w+)\((.*)\)\s*$/)
     if (!law) return []
     const id = law[1].toLowerCase(),
       p = args(law[2])
     if (id.startsWith('fit')) return [{ id, m: p[3], v: p[4], lo: val(p[1]), hi: val(p[2]) }]
     if (id === 'moments') return [{ id, m: p[1], v: p[2] }]
+    if (id === 'hcount') return [{ id, m: '', v: '', rate: p[0], dispersion: p[1] }]
     if (id.endsWith('mv')) return [{ id, m: p[0], v: p[1] }]
     if (['gammadiffpoisson', 'gammadifference', 'gdpoisson', 'poisson', 'pois'].includes(id))
       return [{ id, m: p[0], v: '' }]
@@ -147,8 +157,18 @@ function Control({
     const m = val(u.m),
       l = u.lo ?? NaN,
       h = u.hi ?? NaN
-    const cmp = ['cmpmv', 'compoissonmv'].includes(u.id)
-    const integer = cmp || u.id.startsWith('gd') || u.id.startsWith('gammadiff') || u.id === 'fitpmf'
+    const family = countFamily(u.id)
+    const integer = !!family || u.id === 'fitpmf'
+    if (u.rate === name) {
+      lower = 0.001
+      const t = val(u.dispersion!)
+      if (t > 0) upper = 0.999 / t
+    }
+    if (u.dispersion === name) {
+      const rate = val(u.rate!)
+      lower = -5
+      if (rate > 0) upper = 0.999 / rate
+    }
     if (name === u.m) {
       if (u.id === 'poisson' || u.id === 'pois') lower = Math.max(0, lower)
       if (integer || u.id === 'gammamv' || u.id === 'lognormalmv') lower = 0.01
@@ -163,7 +183,9 @@ function Control({
     }
     if (name !== u.v || !isFinite(m)) continue
     if (integer) lower = (m - Math.floor(m)) * (1 - (m - Math.floor(m)))
-    if (cmp) upper = m * (1 + m)
+    if (family === 'HCount') upper = Math.max(100, 2 * m * (1 + m))
+    if (family === 'CMP' && !uses.some((other) => other.v === name && countFamily(other.id) === 'HCount'))
+      upper = m * (1 + m)
     if (u.id === 'betamv' && m > 0 && m < 1) upper = m * (1 - m)
     if (m > l && m < h) upper = (h - m) * (m - l)
   }
@@ -250,7 +272,7 @@ export function DefinitionRow({
     ? c.description
     : c?.method === 'empirical'
       ? 'Estimate · ' + c.sampleSize.toLocaleString() + ' draws'
-      : c?.description.match(/^(λ|log λ|ν |logλ|a =|Minimum-variance)/)
+      : c?.description.match(/^(λ|log λ|ν |logλ|a =|log a|Minimum-variance)/)
         ? c.description.split(' Only ')[0] + support
         : c?.normalizer !== undefined
           ? 'Z = ' +

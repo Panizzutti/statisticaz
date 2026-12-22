@@ -1,5 +1,5 @@
 import { families } from './laws'
-import { args, definesLaw, lawMethods } from './families'
+import { args, countFamily, definesLaw, lawMethods } from './families'
 
 type Entry = { mass?: boolean; name: string; args?: string[]; detail: string }
 const entry = (name: string, detail: string, ...args: string[]): Entry => ({ name, args, detail })
@@ -36,8 +36,10 @@ const distributions = [
   entry('Poisson', 'Counts', 'mean'),
   entry('CMPmv', 'Match moments', 'mean', 'variance'),
   entry('GammaDiffPoissonMV', 'Match moments', 'mean', 'variance'),
+  entry('HCountMV', 'Unimodal counts · no upper variance bound', 'mean', 'variance'),
   entry('CMP', 'Conway–Maxwell–Poisson', 'rate λ', 'exponent ν'),
   entry('GammaDiffPoisson', 'Mean and dispersion', 'mean λ', 'dispersion θ'),
+  entry('HCount', 'Unimodal counts · a > 0, a·t < 1', 'rate a', 'dispersion t'),
   ...families
     .filter((f) => !['normal', 'poisson'].includes(f.id))
     .map((f) =>
@@ -126,7 +128,8 @@ export function symbols(source: string) {
     if (law)
       laws.push({
         name,
-        mass: /^(fitpmf|pmf|discrete)$/i.test(fn) || laws.find((l) => l.name === fn)?.mass,
+        mass:
+          !!countFamily(fn) || /^(fitpmf|pmf|discrete)$/i.test(fn) || laws.find((l) => l.name === fn)?.mass,
         detail: params ? 'Your family' : 'Your distribution',
         args: params?.split(',').map((p) => p.trim()),
       })
@@ -182,7 +185,15 @@ export function complete(previous: string, line: string, force = false) {
     : root
       ? [...laws, ...custom, ...distributions]
       : assign
-        ? [...custom, ...values, ...laws, ...transforms, ...functions, ...helpers]
+        ? [
+            ...custom,
+            ...values,
+            ...laws,
+            ...transforms,
+            ...functions,
+            ...helpers,
+            ...distributions.filter((d) => countFamily(d.name)),
+          ]
         : context
           ? [...laws, ...values, ...helpers, ...functions]
           : [...laws, ...values, ...queries, ...helpers, ...functions, ...transforms]

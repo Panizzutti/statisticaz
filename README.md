@@ -45,7 +45,7 @@ Y ~ CMPmv(m, v)
 Z ~ GammaDiffPoissonMV(m, v)
 ```
 
-Choose CMP or GammaDiffPoisson, then select **Parameters** above the chart to switch coordinates or choose any two preceding numerical controls for the mean and variance. You can also enter native parameters directly on a line.
+Choose CMP, GammaDiffPoisson or HCount, then select **Parameters** above the chart to switch coordinates or choose any two preceding numerical controls for the mean and variance. You can also enter native parameters directly on a line.
 
 | Definition                            | Meaning                                                                            |
 | ------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -53,14 +53,39 @@ Choose CMP or GammaDiffPoisson, then select **Parameters** above the chart to sw
 | `X ~ CMP(lambda, nu)`                 | Conway–Maxwell–Poisson with masses proportional to λᵏ/(k!)^ν                       |
 | `X ~ GammaDiffPoissonMV(m,v)`         | Hold the mean at m and solve for θ                                                 |
 | `X ~ CMPmv(m,v)`                      | Solve for log λ and ν at the requested moments                                     |
+| `X ~ HCount(a,t)`                     | Unimodal counts with rate a and dispersion t                                       |
+| `X ~ HCountMV(m,v)`                   | Solve for a and t at the requested mean and variance                               |
 | `X ~ NormalMV(m,v)`                   | Normal with mean m and variance v                                                  |
 | `Y = moments(X,m,v)`                  | Shift and scale X, preserving shared draws. This can move counts off the integers. |
 
 For GammaDiffPoisson, let S₀ = 0 and Sₖ = λ Q(k/θ, λ/θ) + k P(1+k/θ, λ/θ) for k ≥ 1. P and Q are the lower and upper regularized incomplete gamma functions. The survival probability above k is Sₖ₊₁ − Sₖ. At θ = 1 the law is Poisson. At θ = ½ its variance is λ/2 + (1 − exp(−4λ))/8.
 
-For counts with mean m, put r = m − floor(m). The minimum variance r(1−r) gives the two-point limit on the neighboring integers, or a point mass for integer m. CMP has a maximum variance m(1+m) at ν = 0. GammaDiffPoisson can exceed it. The calculator reports a line-specific error for invalid parameters and keeps independent definitions available.
+For counts with mean m, put r = m − floor(m). The minimum variance r(1−r) gives the two-point limit on the neighboring integers, or a point mass for integer m. CMP has a maximum variance m(1+m) at ν = 0. GammaDiffPoisson and HCount can exceed it. The calculator reports a line-specific error for invalid parameters and keeps independent definitions available.
 
 The MV suffix also works with Gamma, Beta, LogNormal, Uniform, Laplace, Logistic and Gumbel. Without MV, Normal takes a standard deviation and Gamma takes shape and scale.
+
+### HCount beyond the CMP limit
+
+[Open the HCount comparison](https://panizzutti.github.io/statisticaz/#example=hcount) or select **Variables → Examples → HCount beyond the CMP limit**. At mean 5.4, CMP reaches a maximum variance of 34.56. Try typing 15, 50 and 1000 into the variance field to compare HCount and GammaDiffPoisson. The **Log** button shows small probabilities as points on a logarithmic axis. It turns on automatically for wide count plots with a dominant peak.
+
+HCount is the calculator's name for a unimodal count law with no upper variance bound at a fixed positive mean. Starting at k = 0, the probabilities satisfy
+
+$$
+(k+1)p_{k+1}=a H(tk)p_k, \qquad H(x)=\frac{x}{1-e^{-x}}, \quad H(0)=1.
+$$
+
+Use a > 0 and a·t < 1. Negative t gives underdispersion, t = 0 gives Poisson with mean a, and positive t gives overdispersion. The moment solver checks both targets. For long tails the calculator sums the remaining logarithmic series numerically. Extreme parameters can exceed floating-point precision.
+
+You can name the distribution, draw from it and query it directly.
+
+```text
+D = HCountMV(5.4, 50)
+X ~ D
+D.pmf(0)
+D.variance()
+```
+
+Here the most likely count is 1 and the probability of zero is about 0.141228.
 
 ## Create and reuse a family
 

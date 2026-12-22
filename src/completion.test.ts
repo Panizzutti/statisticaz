@@ -24,3 +24,13 @@ describe('Variable editor assistance', () => {
     expect(complete(previous, '', true).entries.some((e) => e.name === 'f')).toBe(true)
   })
 })
+
+it('offers HCount constructors, parameters and discrete methods on named counts', () => {
+  expect(names('X ~ HC')).toEqual(['HCountMV', 'HCount'])
+  expect(names('D = HC')).toEqual(['HCountMV', 'HCount'])
+  expect(complete('', 'D = HCountMV(5.4, ').hint?.args?.[1]).toBe('variance')
+  expect(complete('', 'Y ~ HCount(3, ').hint?.args?.[1]).toBe('dispersion t')
+  const methods = complete('D = HCountMV(5.4, 50)', 'D.').entries.map((e) => e.name)
+  expect(methods).toContain('pmf')
+  expect(methods).not.toContain('pdf')
+})

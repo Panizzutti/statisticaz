@@ -22,6 +22,7 @@ import Distributions, { Bell } from './Distributions'
 import Graph, { plotDistribution } from './graph/Graph'
 import Data from './data/Data'
 import Variables from './Variables'
+import { exampleProject } from './variableExamples'
 import { newDist, type Curve } from './probability'
 import { Pop, Modal, saveBlob } from './ui'
 import {
@@ -77,9 +78,10 @@ export default function App() {
       } catch {
         failed(true)
       }
-      if (location.hash.startsWith('#view=')) {
+      const hash = location.hash
+      if (hash.startsWith('#view=') || hash.startsWith('#example=')) {
         try {
-          load(fromLink(location.hash))
+          load(hash.startsWith('#example=') ? exampleProject(hash.slice(9)) : fromLink(hash))
           history.replaceState(null, '', location.pathname + location.search)
         } catch {
           notify('This link could not be opened.')

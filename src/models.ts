@@ -1,4 +1,5 @@
 import { makeCMP, fitCMP } from './countLaws'
+import { makeHCount, fitHCount } from './hCount'
 import { fitCustom } from './fitCustom'
 import {
   defineLaw,
@@ -14,9 +15,14 @@ import {
 } from './laws'
 import { makeCustom, makeDiscrete } from './customLaw'
 import { makeGammaDifference, fitGammaDifference } from './gammaDifference'
-import { definesLaw, lawConstructor, lawMethods } from './families'
+import { countFamily, definesLaw, isLawConstructor, lawMethods } from './families'
 
-type CountParameters = { family: 'GammaDiffPoisson' | 'CMP'; mv: boolean; lambda: number; dispersion: number }
+type CountParameters = {
+  family: NonNullable<ReturnType<typeof countFamily>>
+  mv: boolean
+  rate: number
+  dispersion: number
+}
 export type Column = {
   parameters?: CountParameters
   name: string
@@ -106,7 +112,7 @@ function parse(line: string, known: Map<string, Expression>) {
     clean.match(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|<=|>=|==|!=|\S/g) ?? []
   if (tokens.length > 256) fail('Limit each expression to 256 tokens.')
   const [name, assignment] = tokens
-  const constructor = assignment === '=' && lawConstructor.test(tokens[2])
+  const constructor = assignment === '=' && isLawConstructor(tokens[2] ?? '')
   const root = assignment === '~' || constructor
   const localFit = root && /^fit(?:pmf|density|pdf)$/i.test(tokens[2])
   const variable = (s: string) =>
@@ -348,6 +354,7 @@ function distribution(body: Node, ctx: Context): Expression {
     return {
       ...source,
       namedLaw: false,
+      parameters: undefined,
       root: name,
       at: () => law.sample(rng),
       description: 'Independent draw from ' + body.op + '.',
@@ -363,33 +370,25 @@ function distribution(body: Node, ctx: Context): Expression {
     description: string,
     gaussian: Gaussian | undefined,
     square: Expression['square']
-  const countLaws = new Map<
-    string,
-    (a: number, b: number) => ReturnType<typeof makeGammaDifference> | ReturnType<typeof makeCMP>
-  >([
-    ['gammadiffpoisson', makeGammaDifference],
-    ['gammadiffpoissonmv', fitGammaDifference],
-    ['gammadifference', makeGammaDifference],
-    ['gdpoisson', makeGammaDifference],
-    ['gammadifferencemv', fitGammaDifference],
-    ['gdpmv', fitGammaDifference],
-    ['gdpoissonmv', fitGammaDifference],
-    ['cmp', makeCMP],
-    ['cmpmv', fitCMP],
-    ['compoisson', makeCMP],
-    ['compoissonmv', fitCMP],
-  ])
-  const buildCount = countLaws.get(id)
-  if (buildCount) {
+  const family = countFamily(id)
+  if (family) {
     arity(id, args, 2)
+    const mv = id.endsWith('mv')
+    const buildCount = {
+      GammaDiffPoisson: mv ? fitGammaDifference : makeGammaDifference,
+      CMP: mv ? fitCMP : makeCMP,
+      HCount: mv ? fitHCount : makeHCount,
+    }[family]
     const result = buildCount(literal(args[0]), literal(args[1]))
     const { law, points, numerical, description, normalizer } = result
-    const mv = id.endsWith('mv')
+    const [rate, dispersion] =
+      'theta' in result
+        ? [law.mean, result.theta]
+        : 'nu' in result
+          ? [result.lambda, result.nu]
+          : [result.a, result.t]
     return {
-      parameters:
-        'theta' in result
-          ? { family: 'GammaDiffPoisson', mv, lambda: law.mean, dispersion: result.theta }
-          : { family: 'CMP', mv, lambda: result.lambda, dispersion: result.nu },
+      parameters: { family, mv, rate, dispersion },
       root: name,
       family: id,
       at: () => law.sample(rng),

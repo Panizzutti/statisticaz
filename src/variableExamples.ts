@@ -1,5 +1,5 @@
 import { symbols } from './completion'
-import { initialSimulation } from './projects'
+import { fresh, initialSimulation } from './projects'
 
 export const examples = [
   {
@@ -12,6 +12,15 @@ export const examples = [
     note: 'Define D once, draw X and Y independently, and query D directly.',
     source: 'shape = 2\nD = PDF(x^shape, 0, 1)\nX ~ D\nY ~ D\nD.pdf(0.5)\nD.cdf(0.5)\nE(X)\nP(Y <= 0.5)',
     target: 'D',
+  },
+  {
+    id: 'hcount',
+    name: 'HCount beyond the CMP limit',
+    note: 'Compare HCount with GammaDiffPoisson at mean 5.4. Try variances 15, 50 and 1,000.',
+    source: 'm = 5.4\nv = 50\nX ~ HCountMV(m, v)\nY ~ GammaDiffPoissonMV(m, v)',
+    target: 'X',
+    shown: ['X', 'Y'],
+    region: { mode: 'left' as const, a: 0, b: 0, p: 0.95 },
   },
   {
     name: 'GammaDiffPoisson',
@@ -100,6 +109,15 @@ export const examples = [
     shown: ['X', 'Y'],
   },
 ]
+// Open a public example as a new project, leaving existing workspaces intact.
+export function exampleProject(id: string) {
+  const example = examples.find((e) => e.id === id)
+  if (!example) throw Error('Unknown example.')
+  const doc = fresh(example.name)
+  const { source, shown, target, region } = example
+  return { ...doc, sim: { ...initialSimulation, source, shown, target, region } }
+}
+
 export function nextNames(source: string) {
   const names = new Set(
     [...source.matchAll(/^\s*([A-Za-z_]\w*)\s*(?:\([^()]*\)\s*)?[~∼=]/gm)].map((m) => m[1]),
@@ -140,6 +158,11 @@ export function templates(source: string, target?: string) {
         [f + (i ? ' · λ, ν' : ' · λ, θ'), v('~ ' + f + '(3, 0.5)')],
       ]
     }),
+    [
+      'HCount · mean and variance',
+      m + ' = 5.4\n' + variance + ' = 50\n' + v('~ HCountMV(' + m + ', ' + variance + ')'),
+    ],
+    ['HCount · a, t', v('~ HCount(3, 0.2)')],
     ['Fit a custom density', v('~ FitDensity(x^(a-1)*(1-x)^(b-1), 0, 1, 0.4, 0.04, 1, 1)')],
     ['Fit integer weights', v('~ FitPMF(exp(a*k-b*logFactorial(k)), 0, 60, 4, 10, 1, 1)')],
     ['Parameter', unique('a') + ' = 1'],

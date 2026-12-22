@@ -12,8 +12,9 @@ export type PlotCurve = Omit<Curve, 'law' | 'f'> & {
   trace?: import('./variableAnalysis').VariableAnalysis
   group?: { count: number; position: number }
 }
-export type View = { x0: number; x1: number; y0: number; y1: number }
+export type View = { x0: number; x1: number; y0: number; y1: number; logMass?: boolean }
 export type DistState = {
+  logMass?: boolean
   list: Series[]
   active: number
   mode: Region

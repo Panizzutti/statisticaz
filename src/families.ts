@@ -1,9 +1,17 @@
-export const lawConstructor = /^(?:pdf|density|pmf|cdf|quantile|discrete|fitpdf|fitdensity|fitpmf)$/i
+export function countFamily(name: string) {
+  const id = name.toLowerCase().replaceAll('_', '').replace(/mv$/, '')
+  if (id === 'hcount') return 'HCount'
+  if (id === 'cmp' || id === 'compoisson') return 'CMP'
+  if (['gammadiffpoisson', 'gammadifference', 'gdpoisson', 'gdp'].includes(id)) return 'GammaDiffPoisson'
+}
+const lawConstructor = /^(?:pdf|density|pmf|cdf|quantile|discrete|fitpdf|fitdensity|fitpmf)$/i
 export const lawMethods = ['pdf', 'pmf', 'cdf', 'sf', 'quantile', 'mean', 'variance', 'sd', 'median']
+
+export const isLawConstructor = (fn: string) => lawConstructor.test(fn) || !!countFamily(fn)
 
 // A two-argument call like pdf(D, x) is an evaluation, not a new law.
 export function definesLaw(fn: string, length: number) {
-  return lawConstructor.test(fn) && (length !== 2 || fn.toLowerCase() === 'discrete')
+  return !!countFamily(fn) || (lawConstructor.test(fn) && (length !== 2 || fn.toLowerCase() === 'discrete'))
 }
 
 // Split only at the outer level so nested expressions like max(X, Y) remain one argument.

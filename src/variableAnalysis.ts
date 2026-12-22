@@ -227,12 +227,12 @@ function latticeCoordinates(s: Prepared, median: number) {
   const count = h - l + 1
   if (!(count > 0 && Number.isFinite(count))) return [median]
   if (count <= MAX_POINTS) return Array.from({ length: count }, (_, i) => toValue(l + i))
-  // Keep the entire visible span, including the center. A thinned PMF shows
-  // individual heights, never totals over artificial bins.
-  const xs = Array.from(
-    { length: MAX_POINTS - 4 },
-    (_, i) => l + Math.round((h - l) * (i / (MAX_POINTS - 5))),
-  )
+  // Keep the first few counts when a long tail would otherwise hide
+  // their peaks. Thinned PMFs show individual masses, never bin totals.
+  const head = l === a ? 16 : 0
+  const size = MAX_POINTS - 4 - head
+  const xs = Array.from({ length: head }, (_, i) => l + i)
+  for (let i = 0; i < size; i++) xs.push(l + head + Math.round((h - l - head) * (i / (size - 1))))
   for (const x of [Math.floor(index(law.mean)), Math.ceil(index(law.mean)), Math.round(index(median))])
     if (x >= l && x <= h) xs.push(x)
   return unique(xs.map(toValue))

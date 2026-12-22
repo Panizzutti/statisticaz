@@ -35,9 +35,11 @@ const read = (c: Curve, kind: PlotKind, x: number) => (kind === 'density' ? c.la
 function Scales(v: View, w: number, h: number) {
   const dx = v.x1 - v.x0,
     dy = v.y1 - v.y0
+  const axisY = (y: number) => pos(clamp(((v.y1 - y) / dy) * h, -h * 2, h * 3))
   return {
     px: (x: number) => pos(((x - v.x0) / dx) * w),
-    py: (y: number) => pos(clamp(((v.y1 - y) / dy) * h, -h * 2, h * 3)),
+    axisY,
+    py: (y: number) => (v.logMass ? (y > 0 ? axisY(Math.log10(y)) : h - 46) : axisY(y)),
     ux: (i: number) => v.x0 + (i / w) * dx,
     uy: (j: number) => v.y1 - (j / h) * dy,
     dx,
@@ -61,17 +63,17 @@ function Grid({
   discrete: boolean
   avoid: number[]
 }) {
-  const { w, h, v, dx, dy, px, py } = scale,
-    xAxis = clamp(py(0), 16, h - 28),
+  const { w, h, v, dx, dy, px, axisY: py } = scale,
+    xAxis = clamp(scale.py(0), 16, h - 28),
     yAxis = discrete
       ? v.x0 < 0 && v.x1 >= 0
         ? Math.max(41, px(0) - Math.min(32, (w / dx) * 0.43))
         : 54
       : clamp(px(0), 42, w - 10)
   const sx = Math.max(discrete ? 1 : 0, tickStep(dx, w / 103)),
-    sy = tickStep(dy, h / 104)
+    sy = v.logMass ? Math.max(1, Math.ceil(dy / (h / 53))) : tickStep(dy, h / 104)
   const xt = ticks(v.x0, v.x1, sx),
-    yt = ticks(v.y0, v.y1, sy)
+    yt = ticks(v.y0, v.logMass ? Math.min(0, v.y1) : v.y1, sy)
   const vertical = (x: number) => <line key={x} x1={px(x)} x2={px(x)} y2={h} />
   const horizontal = (y: number) => <line key={y} y1={py(y)} y2={py(y)} x2={w} />
   return (
@@ -90,7 +92,7 @@ function Grid({
       )}
       <g stroke="#8995aa" strokeWidth="1.15">
         {px(0) >= 0 && px(0) <= w && vertical(0)}
-        {py(0) >= 0 && py(0) <= h && horizontal(0)}
+        {v.logMass ? <line y1={xAxis} y2={xAxis} x2={w} /> : py(0) >= 0 && py(0) <= h && horizontal(0)}
       </g>
       {labels && (
         <g
@@ -115,12 +117,25 @@ function Grid({
           )}
           {yt.map(
             (y) =>
-              y !== 0 &&
-              py(y) > (yAxis < 285 || yAxis > w - 132 ? 65 : 14) &&
-              py(y) < h - 10 &&
+              (v.logMass || y !== 0) &&
+              py(y) > (yAxis < 285 || yAxis > w - 132 ? (w < 520 ? 50 : 65) : 14) &&
+              py(y) < (v.logMass ? xAxis : h - 10) &&
               Math.abs(py(y) - xAxis) > 29 && (
                 <text key={'y' + y} x={yAxis - 10} y={py(y) + 4} textAnchor="end">
-                  {display(y, 7)}
+                  {v.logMass ? (
+                    y === 0 ? (
+                      '1'
+                    ) : (
+                      <>
+                        10
+                        <tspan dy="-4" fontSize="0.76em">
+                          {y}
+                        </tspan>
+                      </>
+                    )
+                  ) : (
+                    display(y, 7)
+                  )}
                 </text>
               ),
           )}
@@ -199,6 +214,22 @@ function SeriesPlot({ c, s, scale, current }: { c: Curve; s: DistState; scale: S
           {x.map((a, i) => {
             if (pdf[i] <= 0 || px(a) < -100 || px(a) > w + 100) return null
             const yes = s.shade && included(mode, a, s.a, s.b)
+            // A log axis has no zero baseline. Use points at the true
+            // count coordinates, preserving tiny probabilities in the tail.
+            if (v.logMass) {
+              const y = py(pdf[i])
+              if (y >= zero) return null
+              return (
+                <circle
+                  key={i}
+                  cx={px(a)}
+                  cy={y}
+                  r={yes ? 4.5 : clamp((w / dx) * 0.28, 1.25, 3.3)}
+                  fill={c.color}
+                  opacity={current || yes ? 1 : 0.78}
+                />
+              )
+            }
             const height = Math.max(0.4, zero - py(pdf[i]))
             return (
               <rect
@@ -329,16 +360,31 @@ export function Plot({ s, curves, selected, update, action, full, expand }: Prop
     const xs = visible.flatMap((c) => (c.trace?.discrete ? c.trace.x : []))
     return [...new Set(xs)].sort((a, b) => a - b)
   }, [selected, visible])
+  const canLog = s.plot === 'density' && !!selected.trace && visible.every((c) => c.trace?.discrete)
+  const logMass =
+    canLog && (s.logMass ?? visible.some((c) => c.trace!.x.length > 120 && c.trace!.pdf.some((p) => p > 0.5)))
   const v = useMemo(() => {
-    if (s.view) return s.view
+    if (s.view && !!s.view.logMass === logMass) return s.view
     const box = autoView(visible.length ? visible : [selected], s.plot)
+    if (logMass) {
+      let floor = -3
+      for (const c of visible)
+        for (const p of c.trace!.pdf) if (p > 0) floor = Math.min(floor, Math.floor(Math.log10(p)))
+      // Reserve space for the toolbar and cutoff handles. Pan to see
+      // probabilities below the initial nine-decade window.
+      const span = -Math.max(floor, -9)
+      const unit = span / Math.max(1, h * 0.5, h - 165)
+      box.y0 = -span - 84 * unit
+      box.y1 = 81 * unit
+      box.logMass = true
+    }
     if (selected.trace?.discrete && box.x0 < 0 && box.x1 > 0 && w > 120) {
       const left = (-box.x0 * w) / (box.x1 - box.x0)
       const gap = w < 520 ? 51 : 72
       if (left < gap) box.x0 = (-gap * box.x1) / (w - gap)
     }
     return box
-  }, [visible, selected, s.plot, s.view, w])
+  }, [visible, selected, s.plot, s.view, w, h, logMass])
   const sc = useMemo(() => Scales(v, w, h), [v, w, h])
   const { px, py, ux, uy, dx, dy } = sc
   const allowed = s.shade && selected.visible
@@ -353,6 +399,7 @@ export function Plot({ s, curves, selected, update, action, full, expand }: Prop
       my = uy(clamp(y, 0, h))
     update({
       view: {
+        ...v,
         x0: mx + (v.x0 - mx) * factor,
         x1: mx + (v.x1 - mx) * factor,
         y0: my + (v.y0 - my) * factor,
@@ -405,7 +452,7 @@ export function Plot({ s, curves, selected, update, action, full, expand }: Prop
     else if (d.moved) {
       const mx = ((d.x - e.clientX) / w) * dx,
         my = ((e.clientY - d.y) / h) * dy
-      update({ view: { x0: d.v.x0 + mx, x1: d.v.x1 + mx, y0: d.v.y0 + my, y1: d.v.y1 + my } })
+      update({ view: { ...d.v, x0: d.v.x0 + mx, x1: d.v.x1 + mx, y0: d.v.y0 + my, y1: d.v.y1 + my } })
     }
   }
   const trace = pinned ?? hover,
@@ -635,6 +682,17 @@ export function Plot({ s, curves, selected, update, action, full, expand }: Prop
         </div>
       </div>
       <div className="zoom-stack" onPointerEnter={() => setHover(null)}>
+        {canLog && (
+          <button
+            className="float ico log-mass"
+            aria-label="Log probability scale"
+            title="Log probability scale"
+            aria-pressed={logMass}
+            onClick={() => update({ logMass: !logMass, view: null })}
+          >
+            Log
+          </button>
+        )}
         <div className="float">
           <button className="ico" aria-label="Zoom in" onClick={() => zoom(0.78)}>
             <Plus size={19} />

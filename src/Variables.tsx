@@ -532,8 +532,13 @@ export default function Variables({ value, onChange, notify }: Props) {
             </p>
             <p>
               For a count with mean m, the minimum variance is <Tex s="r(1-r)" />, where r is its fractional
-              part. Both laws reach this in the limit. CMP reaches its maximum variance <Tex s="m(1+m)" /> at
-              ν = 0.
+              part. CMP reaches its maximum variance <Tex s="m(1+m)" /> at ν = 0.
+            </p>
+            <p>
+              For unimodal counts above the CMP limit, try <code>X ~ HCountMV(5.4, 50)</code>. Use{' '}
+              <code>HCount(a, t)</code> with a &gt; 0 and a·t &lt; 1 to set the parameters directly. Negative
+              t gives underdispersion, zero gives Poisson and positive t gives overdispersion. You can also
+              name the law with <code>D = HCountMV(m, v)</code> and query <code>D.pmf(0)</code>.
             </p>
             <p>
               The suffix <code>MV</code> also works with Normal, Gamma, Beta, LogNormal, Uniform, Laplace,

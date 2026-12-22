@@ -167,3 +167,24 @@ it('reports bad law references at their lines and keeps independent calculations
   expect(data.issues?.map((i) => i.line)).toEqual([1, 2, 4])
   expect(data.scalars[0].value).toBeCloseTo(0.25)
 })
+
+it('reuses an HCount object and evaluates it above the CMP limit', () => {
+  const { data } = build(
+    'm=5.4\nv=50\nD = HCountMV(m, v)\nX ~ D\nY ~ D\nZ ~ CMPmv(m,v)\nD.pmf(0)\nX.cdf(0)\nVar(Y)\ncorr(X,Y)',
+  )
+  expect(data.issues).toEqual([{ line: 6, message: expect.stringMatching(/maximum CMP variance is 34.56/) }])
+  expect(data.rows[2].parameters).toMatchObject({ family: 'HCount', mv: true })
+  expect(data.rows[3].parameters).toBeUndefined()
+  expect(data.scalars[0].value).toBeCloseTo(0.14122840696, 9)
+  expect(data.scalars[1].value).toBe(data.scalars[0].value)
+  expect(data.scalars[2].value).toBeCloseTo(50, 8)
+  expect(Math.abs(data.scalars[3].value)).toBeLessThan(0.06)
+})
+it('keeps the comparison usable at variance 1,000', () => {
+  const example = examples.find((e) => e.name.startsWith('HCount'))!
+  const { data, query } = build(example.source.replace('v = 50', 'v = 1000'))
+  expect(data.issues).toEqual([])
+  const q = query('X', { mode: 'left', a: 0, b: 0, p: 0.95 }, ['X', 'Y'])
+  expect(q.probability).toBeCloseTo(0.85046, 5)
+  expect(q.others[0].probability).toBeCloseTo(0.945, 3)
+})

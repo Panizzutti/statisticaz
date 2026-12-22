@@ -1,3 +1,4 @@
+import { integrate10 } from './quadrature'
 import { defineLaw, gammaP, lawFor } from './laws'
 import { makeDiscrete, type CustomResult } from './customLaw'
 
@@ -17,14 +18,6 @@ function precisionError(): never {
     'The GammaDiffPoisson probabilities could not be resolved at this precision. Try a less extreme dispersion or mean.',
   )
 }
-
-// Positive Gauss–Legendre nodes and weights for the 10-point rule on [-1,1].
-const nodes = [
-  0.1488743389816312, 0.4333953941292472, 0.6794095682990244, 0.8650633666889845, 0.9739065285171717,
-]
-const weights = [
-  0.2955242247147529, 0.2692667193099963, 0.219086362515982, 0.1494513491505806, 0.0666713443086881,
-]
 
 // For a very large shape, incomplete-gamma series converge slowly near their
 // mean. Integrate the positive part directly in standardized coordinates.
@@ -46,15 +39,7 @@ function concentratedGap(k: number, mean: number, theta: number) {
   // Truncate only the standardized quadrature, beyond 10 standard
   // deviations past the cutoff or a relative tail of order exp(-45).
   const end = Math.min(45, 10 * stretch)
-  let sum = 0
-  for (let l = 0; l < end; l += 2) {
-    const half = Math.min(1, (end - l) / 2),
-      mid = l + half
-    for (let i = 0; i < nodes.length; i++) {
-      const delta = half * nodes[i]
-      sum += half * weights[i] * (integrand(mid - delta) + integrand(mid + delta))
-    }
-  }
+  const sum = integrate10(integrand, end, 2)
   return (sd * Math.exp(-1 / (12 * a)) * sum) / (Math.sqrt(2 * Math.PI) * stretch ** 2)
 }
 

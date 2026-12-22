@@ -10,10 +10,11 @@ type Props = {
   close: () => void
 }
 export function CountSettings({ active, rows, source, apply, close }: Props) {
-  const { family, mv, lambda, dispersion } = active.parameters!
+  const { family, mv, rate, dispersion } = active.parameters!
   const cmp = family === 'CMP'
+  const hCount = family === 'HCount'
   const [moments, set] = useState(mv)
-  const [first, one] = useState([lambda, active.mean])
+  const [first, one] = useState([rate, active.mean])
   const [second, two] = useState([dispersion, active.variance])
   const lines = source.split('\n'),
     line = lines[active.line - 1]
@@ -41,45 +42,43 @@ export function CountSettings({ active, rows, source, apply, close }: Props) {
     b = linked ? v : second[i]
   const min = (a % 1) * (1 - (a % 1)),
     max = a * (1 + a)
-  const problem = !Number.isFinite(a + b)
-    ? 'This limit has no finite native parameters. Use mean and variance.'
-    : a < 0 || (!cmp && a === 0)
-      ? 'Enter a valid nonnegative rate or positive mean.'
-      : moments
-        ? b < min - 1e-13
-          ? 'Count variance must be at least ' + display(min, 8) + '.'
-          : cmp && b > max + 1e-13
-            ? 'CMP variance cannot exceed ' + display(max, 8) + ' at this mean.'
-            : ''
-        : cmp
-          ? b < 0 || (b === 0 && a >= 1)
-            ? 'Use ν ≥ 0 and λ < 1 when ν is zero.'
-            : ''
-          : b <= 0
-            ? 'Dispersion θ must be positive.'
-            : ''
-  const labelA = moments ? 'Mean μ' : cmp ? 'Rate λ' : 'Mean λ'
-  const labelB = moments ? 'Variance σ²' : cmp ? 'Exponent ν' : 'Dispersion θ'
+  function validate() {
+    if (!Number.isFinite(a) || !Number.isFinite(b))
+      return 'These native parameters are outside numeric range. Use mean and variance.'
+    if (moments) {
+      if (a < 0 || (family === 'GammaDiffPoisson' && a === 0)) return 'Enter a positive mean.'
+      if (a === 0 && b !== 0) return 'A zero mean count requires zero variance.'
+      if (b < 0 || b < min - 1e-13) return 'Count variance must be at least ' + display(min, 8) + '.'
+      if (cmp && b > max + 1e-13) return 'CMP variance cannot exceed ' + display(max, 8) + ' at this mean.'
+    } else if (hCount) {
+      if (a <= 0) return 'Rate a must be positive.'
+      if (a * b >= 1) return 'Use a·t < 1. For this rate, t must be below ' + display(1 / a, 8) + '.'
+    } else if (cmp) {
+      if (a < 0) return 'Rate λ must be nonnegative.'
+      if (b < 0 || (b === 0 && a >= 1)) return 'Use ν ≥ 0 and λ < 1 when ν is zero.'
+    } else if (a <= 0 || b <= 0) return 'Mean λ and dispersion θ must be positive.'
+    return ''
+  }
+  const problem = validate()
+  const labelA = moments ? 'Mean μ' : hCount ? 'Rate a' : cmp ? 'Rate λ' : 'Mean λ'
+  const labelB = moments ? 'Variance σ²' : hCount ? 'Dispersion t' : cmp ? 'Exponent ν' : 'Dispersion θ'
   const params = linked ? meanName + ', ' + varianceName : a + ', ' + b
-  const newLine = active.name + ' ~ ' + family + (moments ? 'MV' : '') + '(' + params + ')'
+  const sign = /^\s*\w+\s*=/.test(line) ? ' = ' : ' ~ '
+  const newLine = active.name + sign + family + (moments ? 'MV' : '') + '(' + params + ')'
   function save() {
     const comment = line.indexOf('#')
     lines[active.line - 1] = newLine + (comment < 0 ? '' : ' ' + line.slice(comment))
     apply(lines.join('\n'))
   }
   return (
-    <Modal
-      title={(cmp ? 'Conway–Maxwell–Poisson' : 'GammaDiffPoisson') + ' · ' + active.name}
-      close={close}
-      width={525}
-    >
+    <Modal title={(cmp ? 'Conway–Maxwell–Poisson' : family) + ' · ' + active.name} close={close} width={525}>
       <div className="coords">
         <div className="coord-choice">
           <button aria-pressed={moments} onClick={() => set(true)}>
             Mean &amp; variance
           </button>
           <button aria-pressed={!moments} onClick={() => set(false)}>
-            {cmp ? 'Rate & exponent' : 'Mean & dispersion'}
+            {hCount ? 'Rate & dispersion' : cmp ? 'Rate & exponent' : 'Mean & dispersion'}
           </button>
         </div>
         {moments && m !== undefined && v !== undefined && (
@@ -133,7 +132,19 @@ export function CountSettings({ active, rows, source, apply, close }: Props) {
           </label>
         </div>
         {problem ? <p role="alert">{problem}</p> : <code>{newLine}</code>}
-        {cmp ? (
+        {hCount ? (
+          <>
+            <div className="count-law">
+              <Tex s="(k+1)p_{k+1}=a H(tk)\,p_k" />
+              <Tex s="H(x)=\frac{x}{1-e^{-x}},\quad H(0)=1" />
+            </div>
+            <p>
+              Use a &gt; 0 and a·t &lt; 1. Negative t gives underdispersion, zero gives Poisson and positive t
+              gives overdispersion. At a fixed positive mean the law stays unimodal with no upper variance
+              bound.
+            </p>
+          </>
+        ) : cmp ? (
           <>
             <div className="count-law">
               <Tex s="p(k)\propto\dfrac{\lambda^k}{(k!)^\nu}" />
